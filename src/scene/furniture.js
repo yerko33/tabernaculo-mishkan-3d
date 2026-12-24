@@ -32,11 +32,52 @@ function addPoles(parent, y, zOffset, length, radius, material, alongAxis = 'x')
   }
 }
 
+function createFlameTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+
+  // Resplandor principal orgánico en forma de gota de fuego
+  const g = ctx.createRadialGradient(64, 86, 4, 64, 72, 56);
+  g.addColorStop(0.0, 'rgba(255, 252, 220, 1.0)');
+  g.addColorStop(0.28, 'rgba(255, 208, 92, 0.92)');
+  g.addColorStop(0.58, 'rgba(242, 102, 24, 0.65)');
+  g.addColorStop(0.84, 'rgba(180, 38, 12, 0.22)');
+  g.addColorStop(1.0, 'rgba(90, 12, 4, 0.0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(64, 6);
+  ctx.bezierCurveTo(106, 42, 114, 92, 64, 122);
+  ctx.bezierCurveTo(14, 92, 22, 42, 64, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSparkTexture() {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 14);
+  g.addColorStop(0, 'rgba(255, 245, 190, 1)');
+  g.addColorStop(0.45, 'rgba(255, 145, 35, 0.75)');
+  g.addColorStop(1, 'rgba(255, 70, 10, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+}
+
 export function buildFurniture(materials, collisions) {
   const group = new THREE.Group();
   group.name = 'Furniture';
 
   const flames = []; // Para animar las 7 llamas de la Menorá
+  const fireUpdaters = []; // Para fuego volumétrico y chispas del altar
 
   // =========================================================
   // 1. ALTAR DEL HOLOCAUSTO (Éxodo 27:1-8)
@@ -146,14 +187,152 @@ export function buildFurniture(materials, collisions) {
   wedge.receiveShadow = true;
   altar.add(wedge);
 
-  // Pequeña llama estilizada sobre las brasas
-  const altarFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.28, 0.58, 8),
-    new THREE.MeshBasicMaterial({ color: 0xff8a2b, transparent: true, opacity: 0.85 })
-  );
-  altarFlame.position.set(0, aDim.height + 0.28, 0);
-  altar.add(altarFlame);
-  flames.push({ mesh: altarFlame, baseScaleY: 1, phase: 0.5, isAltar: true });
+  // Leños carbonizados sobre las brasas
+  const charMat = new THREE.MeshStandardMaterial({
+    color: 0x241610,
+    emissive: new THREE.Color(0x521906),
+    emissiveIntensity: 0.65,
+    roughness: 0.96,
+  });
+  const logGeo = new THREE.CylinderGeometry(0.065, 0.08, 1.18, 9);
+  const logConfigs = [
+    { x: 0, z: 0.08, rotY: 0.35, rotZ: Math.PI / 2 - 0.1 },
+    { x: 0.06, z: -0.1, rotY: -0.52, rotZ: Math.PI / 2 + 0.12 },
+    { x: -0.1, z: -0.02, rotY: 1.18, rotZ: Math.PI / 2 - 0.08 },
+    { x: 0.12, z: 0.16, rotY: -1.15, rotZ: Math.PI / 2 + 0.06 },
+  ];
+  for (const l of logConfigs) {
+    const log = new THREE.Mesh(logGeo, charMat);
+    log.position.set(l.x, aDim.height + 0.075, l.z);
+    log.rotation.set(0, l.rotY, l.rotZ);
+    log.castShadow = true;
+    altar.add(log);
+  }
+
+  // Fuego volumétrico por capas con partículas suaves ascendentes (sin cono sólido)
+  const flameTex = createFlameTexture();
+  const flameCount = 52;
+  const fPos = new Float32Array(flameCount * 3);
+  const fLife = new Float32Array(flameCount);
+  const fSpeed = new Float32Array(flameCount);
+  const fOrigin = new Float32Array(flameCount * 2);
+
+  for (let i = 0; i < flameCount; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const rad = Math.pow(Math.random(), 0.75) * 0.56;
+    fOrigin[i * 2] = Math.cos(angle) * rad;
+    fOrigin[i * 2 + 1] = Math.sin(angle) * rad;
+    fLife[i] = Math.random();
+    fSpeed[i] = 0.75 + Math.random() * 0.65;
+    fPos[i * 3] = fOrigin[i * 2];
+    fPos[i * 3 + 1] = aDim.height + 0.12 + fLife[i] * 0.9;
+    fPos[i * 3 + 2] = fOrigin[i * 2 + 1];
+  }
+
+  const fGeo = new THREE.BufferGeometry();
+  fGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
+  const fMat = new THREE.PointsMaterial({
+    map: flameTex,
+    size: 0.76,
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    color: 0xffb357,
+  });
+  const firePoints = new THREE.Points(fGeo, fMat);
+  altar.add(firePoints);
+
+  // Núcleo interior brillante más compacto y cálido
+  const coreCount = 22;
+  const cPos = new Float32Array(coreCount * 3);
+  const cLife = new Float32Array(coreCount);
+  for (let i = 0; i < coreCount; i++) {
+    cLife[i] = Math.random();
+    cPos[i * 3] = (Math.random() - 0.5) * 0.36;
+    cPos[i * 3 + 1] = aDim.height + 0.1 + cLife[i] * 0.52;
+    cPos[i * 3 + 2] = (Math.random() - 0.5) * 0.36;
+  }
+  const cGeo = new THREE.BufferGeometry();
+  cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3));
+  const cMat = new THREE.PointsMaterial({
+    map: flameTex,
+    size: 0.5,
+    transparent: true,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    color: 0xffe49c,
+  });
+  altar.add(new THREE.Points(cGeo, cMat));
+
+  // Chispas / pavesas encendidas ascendentes
+  const sparkCount = 26;
+  const sPos = new Float32Array(sparkCount * 3);
+  const sLife = new Float32Array(sparkCount);
+  const sOrigin = new Float32Array(sparkCount * 2);
+  for (let i = 0; i < sparkCount; i++) {
+    sLife[i] = Math.random();
+    sOrigin[i * 2] = (Math.random() - 0.5) * 0.75;
+    sOrigin[i * 2 + 1] = (Math.random() - 0.5) * 0.75;
+    sPos[i * 3] = sOrigin[i * 2];
+    sPos[i * 3 + 1] = aDim.height + 0.25 + sLife[i] * 1.9;
+    sPos[i * 3 + 2] = sOrigin[i * 2 + 1];
+  }
+  const sGeo = new THREE.BufferGeometry();
+  sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  const sMat = new THREE.PointsMaterial({
+    map: createSparkTexture(),
+    size: 0.085,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  altar.add(new THREE.Points(sGeo, sMat));
+
+  fireUpdaters.push((dt, elapsed) => {
+    const fArr = fGeo.attributes.position.array;
+    for (let i = 0; i < flameCount; i++) {
+      fLife[i] += dt * fSpeed[i];
+      if (fLife[i] >= 1) {
+        fLife[i] = 0;
+      }
+      const p = fLife[i];
+      const converge = 1 - p * 0.58;
+      fArr[i * 3] = fOrigin[i * 2] * converge + Math.sin(elapsed * 5.2 + i * 1.7) * 0.09 * p;
+      fArr[i * 3 + 1] = aDim.height + 0.1 + p * 0.95;
+      fArr[i * 3 + 2] = fOrigin[i * 2 + 1] * converge + Math.cos(elapsed * 4.4 + i * 1.3) * 0.08 * p;
+    }
+    fGeo.attributes.position.needsUpdate = true;
+    fMat.size = 0.72 + Math.sin(elapsed * 9.0) * 0.05;
+
+    const cArr = cGeo.attributes.position.array;
+    for (let i = 0; i < coreCount; i++) {
+      cLife[i] += dt * (1.05 + (i % 5) * 0.1);
+      if (cLife[i] >= 1) cLife[i] = 0;
+      const p = cLife[i];
+      cArr[i * 3] = Math.sin(elapsed * 6.8 + i * 2.1) * 0.18 * (1 - p * 0.5);
+      cArr[i * 3 + 1] = aDim.height + 0.1 + p * 0.58;
+      cArr[i * 3 + 2] = Math.cos(elapsed * 5.9 + i * 1.9) * 0.18 * (1 - p * 0.5);
+    }
+    cGeo.attributes.position.needsUpdate = true;
+
+    const sArr = sGeo.attributes.position.array;
+    for (let i = 0; i < sparkCount; i++) {
+      sLife[i] += dt * (0.42 + (i % 4) * 0.09);
+      if (sLife[i] >= 1) {
+        sLife[i] = 0;
+        sOrigin[i * 2] = (Math.random() - 0.5) * 0.72;
+        sOrigin[i * 2 + 1] = (Math.random() - 0.5) * 0.72;
+      }
+      const p = sLife[i];
+      sArr[i * 3] = sOrigin[i * 2] + Math.sin(elapsed * 3.1 + i * 1.4) * 0.24 * p;
+      sArr[i * 3 + 1] = aDim.height + 0.2 + p * 2.25;
+      sArr[i * 3 + 2] = sOrigin[i * 2 + 1] + Math.cos(elapsed * 2.6 + i * 1.1) * 0.22 * p;
+    }
+    sGeo.attributes.position.needsUpdate = true;
+  });
 
   tagInspectable(altar, {
     title: 'Altar del Holocausto',
@@ -528,19 +707,27 @@ export function buildFurniture(materials, collisions) {
       c.add(arm);
     }
 
-    // Par de alas esculpidas con plumas escalonadas extendiéndose hacia el centro (+Z)
+    // Par de alas esculpidas naciendo claramente desde los omóplatos en la ESPALDA (-Z)
     const wingGeo = createWingGeometry();
     const featherGeo = new THREE.BoxGeometry(0.16, 0.018, 0.012);
+    const wingRootGeo = new THREE.SphereGeometry(0.026, 10, 10);
 
     for (const sx of [-1, 1]) {
+      // Articulación visible del ala en la espalda (detrás del torso)
+      const root = new THREE.Mesh(wingRootGeo, material);
+      root.scale.set(0.85, 1.25, 0.9);
+      root.position.set(sx * 0.036, 0.272, -0.056);
+      c.add(root);
+
       const wingGroup = new THREE.Group();
-      wingGroup.position.set(sx * 0.055, 0.275, -0.015);
-      // Apuntar las alas hacia adelante (+Z) y ligeramente abiertas lateralmente
-      wingGroup.rotation.y = -Math.PI / 2 + sx * 0.24;
-      wingGroup.rotation.x = sx * -0.1;
+      wingGroup.position.set(sx * 0.036, 0.272, -0.064);
+      // Nacen hacia atrás/arriba desde la espalda y se arquean hacia el centro (+Z)
+      wingGroup.rotation.y = -Math.PI / 2 + sx * 0.26;
+      wingGroup.rotation.x = sx * -0.14;
+      wingGroup.rotation.z = 0.14;
 
       const wingMesh = new THREE.Mesh(wingGeo, material);
-      wingMesh.position.z = -0.009;
+      wingMesh.position.set(-0.02, -0.01, -0.009);
       wingMesh.castShadow = true;
       wingGroup.add(wingMesh);
 
@@ -550,7 +737,7 @@ export function buildFurniture(materials, collisions) {
         const angle = 0.22 + f * 0.15;
         const len = 0.13 + f * 0.035;
         feather.scale.x = len / 0.16;
-        feather.position.set(0.08 + f * 0.045, 0.06 + f * 0.048, sx * 0.012);
+        feather.position.set(0.06 + f * 0.045, 0.05 + f * 0.048, sx * 0.012);
         feather.rotation.z = angle;
         wingGroup.add(feather);
       }
@@ -563,7 +750,7 @@ export function buildFurniture(materials, collisions) {
 
   for (const dir of [-1, 1]) {
     const cherub = createCherub(materials.gold);
-    cherub.position.set(0, kDim.height + 0.075, dir * (kDim.lengthZ * 0.36));
+    cherub.position.set(0, kDim.height + 0.075, dir * (kDim.lengthZ * 0.4));
     // Enfrentados mirando al centro del propiciatorio
     cherub.rotation.y = dir === -1 ? 0 : Math.PI;
     ark.add(cherub);
@@ -581,5 +768,13 @@ export function buildFurniture(materials, collisions) {
   collisions.addCenterSize('ark', kDim.x, kDim.z, kDim.depthX + 0.18, kDim.lengthZ + 0.22);
   group.add(ark);
 
-  return { group, flames };
+  return {
+    group,
+    flames,
+    update(dt, elapsed) {
+      for (const fn of fireUpdaters) {
+        fn(dt, elapsed);
+      }
+    },
+  };
 }

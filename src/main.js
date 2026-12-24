@@ -288,12 +288,13 @@ function animate() {
 
   controller.update(dt, elapsed);
   environment.update(dt, elapsed);
+  furniture.update(dt, elapsed);
   lighting.update(dt, elapsed, camera.position.x, camera.position.z, controller.isAerial);
 
-  // Animación sutil de las 7 llamas de la Menorá y fuego del Altar
+  // Animación sutil de las 7 llamas de la Menorá
   for (const f of furniture.flames) {
     const s = 0.88 + Math.sin(elapsed * 9.5 + f.phase) * 0.14 + Math.cos(elapsed * 15.2 + f.phase) * 0.08;
-    f.mesh.scale.set(f.isAltar ? 0.94 + Math.sin(elapsed * 6 + f.phase) * 0.08 : 1, s, 1);
+    f.mesh.scale.set(1, s, 1);
   }
 
   renderer.render(scene, camera);
