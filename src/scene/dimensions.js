@@ -152,3 +152,19 @@ export function getZoneName(x, z) {
   }
   return 'Desierto';
 }
+
+// Calcula la altura del suelo transitable (incluyendo la rampa del Altar del Holocausto)
+export function getGroundHeight(x, z) {
+  const a = FURNITURE.altar;
+  const halfW = a.width * 0.5;
+  const rampTopX = a.x + halfW;
+  const rampStartX = rampTopX + a.rampLength;
+  const rampHalfZ = 0.72; // ancho visual de 1.3 m + pequeño margen de paso
+
+  if (Math.abs(z - a.z) <= rampHalfZ && x >= rampTopX - 0.35 && x <= rampStartX) {
+    const t = Math.max(0, Math.min(1, (rampStartX - x) / a.rampLength));
+    return t * (a.height - 0.05);
+  }
+
+  return 0;
+}

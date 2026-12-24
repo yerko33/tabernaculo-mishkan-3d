@@ -103,15 +103,48 @@ export function buildFurniture(materials, collisions) {
   // Anillos y varas
   addPoles(altar, aDim.height * 0.5, aDim.depth * 0.5 + 0.1, aDim.width + 1.4, 0.05, materials.bronze, 'x');
 
-  // Rampa de bronce orientada al Este (+X)
-  const rampGeo = new THREE.BoxGeometry(aDim.rampLength, 0.12, 1.3);
+  // Rampa de bronce orientada al Este (+X) — alineada exactamente con getGroundHeight()
+  const rampTopY = aDim.height - 0.05;
+  const rampLen = Math.hypot(aDim.rampLength, rampTopY);
+  const rampAngle = Math.atan2(rampTopY, aDim.rampLength);
+  const rampGeo = new THREE.BoxGeometry(rampLen, 0.14, 1.3);
   const ramp = new THREE.Mesh(rampGeo, materials.bronze);
-  const rampAngle = Math.atan2(aDim.height - 0.05, aDim.rampLength);
-  ramp.position.set(aDim.width * 0.5 + aDim.rampLength * 0.46, aDim.height * 0.48, 0);
+  ramp.position.set(
+    aDim.width * 0.5 + aDim.rampLength * 0.5,
+    rampTopY * 0.5 - 0.05,
+    0
+  );
   ramp.rotation.z = -rampAngle;
   ramp.castShadow = true;
   ramp.receiveShadow = true;
   altar.add(ramp);
+
+  // Bordes laterales de la rampa para mayor solidez visual
+  const curbGeo = new THREE.BoxGeometry(rampLen, 0.09, 0.08);
+  for (const sz of [-1, 1]) {
+    const curb = new THREE.Mesh(curbGeo, materials.bronze);
+    curb.position.set(
+      aDim.width * 0.5 + aDim.rampLength * 0.5,
+      rampTopY * 0.5 + 0.03,
+      sz * 0.65
+    );
+    curb.rotation.z = -rampAngle;
+    curb.castShadow = true;
+    altar.add(curb);
+  }
+
+  // Cuña sólida bajo la rampa para que no parezca flotar
+  const wedgeShape = new THREE.Shape();
+  wedgeShape.moveTo(0, 0);
+  wedgeShape.lineTo(aDim.rampLength, 0);
+  wedgeShape.lineTo(0, rampTopY);
+  wedgeShape.closePath();
+  const wedgeGeo = new THREE.ExtrudeGeometry(wedgeShape, { depth: 1.24, bevelEnabled: false });
+  const wedge = new THREE.Mesh(wedgeGeo, materials.bronze);
+  wedge.position.set(aDim.width * 0.5, 0, -0.62);
+  wedge.castShadow = true;
+  wedge.receiveShadow = true;
+  altar.add(wedge);
 
   // Pequeña llama estilizada sobre las brasas
   const altarFlame = new THREE.Mesh(
@@ -402,32 +435,137 @@ export function buildFurniture(materials, collisions) {
   mercySeat.position.y = kDim.height + 0.05;
   ark.add(mercySeat);
 
-  // Dos querubines enfrentados con alas extendidas hacia el centro
-  for (const dir of [-1, 1]) {
-    const cherub = new THREE.Group();
-    cherub.position.set(0, kDim.height + 0.075, dir * (kDim.lengthZ * 0.34));
+  // Dos querubines esculpidos enfrentados con alas extendidas sobre el propiciatorio
+  function createWingGeometry() {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.bezierCurveTo(0.06, 0.14, 0.16, 0.28, 0.34, 0.33);
+    s.bezierCurveTo(0.41, 0.34, 0.46, 0.30, 0.43, 0.24);
+    // Borde inferior festoneado simulando plumas largas
+    s.quadraticCurveTo(0.36, 0.22, 0.34, 0.16);
+    s.quadraticCurveTo(0.28, 0.17, 0.25, 0.11);
+    s.quadraticCurveTo(0.19, 0.13, 0.16, 0.06);
+    s.quadraticCurveTo(0.10, 0.08, 0.06, 0.02);
+    s.closePath();
 
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.28, 12), materials.gold);
-    body.position.y = 0.14;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 14), materials.gold);
-    head.position.y = 0.34;
-    cherub.add(body, head);
+    return new THREE.ExtrudeGeometry(s, {
+      depth: 0.018,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      steps: 1,
+      bevelSize: 0.006,
+      bevelThickness: 0.006,
+    });
+  }
 
-    // Alas arqueadas extendidas cubriendo el propiciatorio
-    for (const sideX of [-1, 1]) {
-      const wingCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sideX * 0.04, 0.22, 0),
-        new THREE.Vector3(sideX * 0.09, 0.42, -dir * 0.16),
-        new THREE.Vector3(sideX * 0.06, 0.48, -dir * 0.34),
+  function createCherub(material) {
+    const c = new THREE.Group();
+
+    // Túnica drapeada arrodillada / base esculpida
+    const robeProfile = [
+      new THREE.Vector2(0.001, 0.0),
+      new THREE.Vector2(0.125, 0.0),
+      new THREE.Vector2(0.115, 0.045),
+      new THREE.Vector2(0.088, 0.12),
+      new THREE.Vector2(0.068, 0.19),
+      new THREE.Vector2(0.082, 0.26),
+      new THREE.Vector2(0.066, 0.31),
+      new THREE.Vector2(0.032, 0.335),
+      new THREE.Vector2(0.001, 0.335),
+    ];
+    const robe = new THREE.Mesh(new THREE.LatheGeometry(robeProfile, 20), material);
+    robe.scale.set(1.0, 1.0, 0.85);
+    robe.castShadow = true;
+    c.add(robe);
+
+    // Ceñidor / faja dorada en la cintura
+    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.012, 8, 18), material);
+    sash.rotation.x = Math.PI / 2;
+    sash.position.y = 0.19;
+    c.add(sash);
+
+    // Manto en los hombros
+    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), material);
+    shoulders.scale.set(1.18, 0.52, 0.78);
+    shoulders.position.set(0, 0.29, 0);
+    c.add(shoulders);
+
+    // Cuello y cabeza inclinada mirando reverentemente el propiciatorio
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 0.33, 0.01);
+    headPivot.rotation.x = 0.34;
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, 0.055, 10), material);
+    neck.position.y = 0.02;
+    headPivot.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 16), material);
+    head.scale.set(0.92, 1.06, 0.98);
+    head.position.y = 0.075;
+    head.castShadow = true;
+    headPivot.add(head);
+
+    // Corona / cabellera estilizada
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.054, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), material);
+    hair.position.set(0, 0.08, -0.008);
+    headPivot.add(hair);
+
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.007, 8, 18), material);
+    band.rotation.x = Math.PI / 2 - 0.18;
+    band.position.set(0, 0.092, 0);
+    headPivot.add(band);
+
+    c.add(headPivot);
+
+    // Brazos recogidos en actitud reverente hacia el frente (+Z)
+    for (const sx of [-1, 1]) {
+      const armCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx * 0.082, 0.285, 0.0),
+        new THREE.Vector3(sx * 0.092, 0.22, 0.045),
+        new THREE.Vector3(sx * 0.042, 0.195, 0.085),
       ]);
-      const wing = new THREE.Mesh(
-        new THREE.TubeGeometry(wingCurve, 14, 0.042, 8, false),
-        materials.gold
-      );
-      wing.scale.set(0.55, 1.5, 1.0);
-      cherub.add(wing);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 12, 0.017, 8, false), material);
+      c.add(arm);
     }
 
+    // Par de alas esculpidas con plumas escalonadas extendiéndose hacia el centro (+Z)
+    const wingGeo = createWingGeometry();
+    const featherGeo = new THREE.BoxGeometry(0.16, 0.018, 0.012);
+
+    for (const sx of [-1, 1]) {
+      const wingGroup = new THREE.Group();
+      wingGroup.position.set(sx * 0.055, 0.275, -0.015);
+      // Apuntar las alas hacia adelante (+Z) y ligeramente abiertas lateralmente
+      wingGroup.rotation.y = -Math.PI / 2 + sx * 0.24;
+      wingGroup.rotation.x = sx * -0.1;
+
+      const wingMesh = new THREE.Mesh(wingGeo, material);
+      wingMesh.position.z = -0.009;
+      wingMesh.castShadow = true;
+      wingGroup.add(wingMesh);
+
+      // Relieve de plumas largas sobre cada ala
+      for (let f = 0; f < 5; f++) {
+        const feather = new THREE.Mesh(featherGeo, material);
+        const angle = 0.22 + f * 0.15;
+        const len = 0.13 + f * 0.035;
+        feather.scale.x = len / 0.16;
+        feather.position.set(0.08 + f * 0.045, 0.06 + f * 0.048, sx * 0.012);
+        feather.rotation.z = angle;
+        wingGroup.add(feather);
+      }
+
+      c.add(wingGroup);
+    }
+
+    return c;
+  }
+
+  for (const dir of [-1, 1]) {
+    const cherub = createCherub(materials.gold);
+    cherub.position.set(0, kDim.height + 0.075, dir * (kDim.lengthZ * 0.36));
+    // Enfrentados mirando al centro del propiciatorio
+    cherub.rotation.y = dir === -1 ? 0 : Math.PI;
     ark.add(cherub);
   }
 

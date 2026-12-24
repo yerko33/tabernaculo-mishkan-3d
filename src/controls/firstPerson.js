@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { PLAYER, TELEPORTS, getZoneName } from '../scene/dimensions.js';
+import { PLAYER, TELEPORTS, getZoneName, getGroundHeight } from '../scene/dimensions.js';
 
 export class FirstPersonController {
   constructor({
@@ -393,14 +393,19 @@ export class FirstPersonController {
       this.camera.position.x = resolved.x;
       this.camera.position.z = resolved.z;
 
+      const baseY = getGroundHeight(resolved.x, resolved.z) + PLAYER.eyeHeight;
       if (this.headBobEnabled) {
         this.bobTimer += dt * (isFast ? PLAYER.headBobFreq * 1.3 : PLAYER.headBobFreq);
-        this.camera.position.y = PLAYER.eyeHeight + Math.sin(this.bobTimer) * PLAYER.headBobAmp;
+        const targetY = baseY + Math.sin(this.bobTimer) * PLAYER.headBobAmp;
+        this.camera.position.y += (targetY - this.camera.position.y) * Math.min(1, dt * 14);
       } else {
-        this.camera.position.y = PLAYER.eyeHeight;
+        this.camera.position.y += (baseY - this.camera.position.y) * Math.min(1, dt * 14);
       }
-    } else if (Math.abs(this.camera.position.y - PLAYER.eyeHeight) > 0.002) {
-      this.camera.position.y += (PLAYER.eyeHeight - this.camera.position.y) * Math.min(1, dt * 8);
+    } else {
+      const baseY = getGroundHeight(this.camera.position.x, this.camera.position.z) + PLAYER.eyeHeight;
+      if (Math.abs(this.camera.position.y - baseY) > 0.002) {
+        this.camera.position.y += (baseY - this.camera.position.y) * Math.min(1, dt * 10);
+      }
     }
 
     if (moving) {
