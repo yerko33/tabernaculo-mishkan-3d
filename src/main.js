@@ -42,14 +42,19 @@ const btnMobileAerial = document.getElementById('btn-mobile-aerial');
 const btnMobileInteract = document.getElementById('btn-mobile-interact');
 
 // --- Renderer WebGL ---
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: !isTouchDevice,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouchDevice ? 1.25 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = isTouchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
 // --- Escena y cámara ---
 const scene = new THREE.Scene();

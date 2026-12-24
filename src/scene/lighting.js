@@ -50,8 +50,9 @@ export function createLighting(scene, renderer, skyUniforms) {
   const sunLight = new THREE.DirectionalLight(0xfff0d4, 2.55);
   sunLight.position.set(38, 34, 24);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.width = 2048;
-  sunLight.shadow.mapSize.height = 2048;
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  sunLight.shadow.mapSize.width = isTouch ? 1024 : 2048;
+  sunLight.shadow.mapSize.height = isTouch ? 1024 : 2048;
   sunLight.shadow.camera.near = 5;
   sunLight.shadow.camera.far = 110;
   const d = 32;
