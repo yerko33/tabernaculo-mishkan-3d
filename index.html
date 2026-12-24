@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>El Tabernáculo (Mishkán) — Experiencia 3D Interactiva</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <canvas id="scene-canvas"></canvas>
+
+    <!-- HUD: Zona actual -->
+    <div id="hud-zone" class="hud-zone hidden" aria-live="polite">
+      <span class="zone-dot"></span>
+      <span id="zone-label">Desierto</span>
+      <span class="zone-sep">·</span>
+      <span id="view-label" class="view-label">Primera persona</span>
+    </div>
+
+    <!-- HUD: Mira central minimalista -->
+    <div id="crosshair" class="crosshair hidden" aria-hidden="true">
+      <span class="crosshair-dot"></span>
+    </div>
+
+    <!-- HUD: Aviso contextual de cortina o inspección -->
+    <div id="context-hint" class="context-hint hidden"></div>
+
+    <!-- HUD: Tarjeta de inspección -->
+    <aside id="info-card" class="info-card hidden" role="dialog" aria-label="Información del elemento">
+      <button id="info-close" class="info-close" title="Cerrar (E / Clic)" aria-label="Cerrar">&times;</button>
+      <p id="info-ref" class="info-ref">Éxodo 25:10-22</p>
+      <h2 id="info-title" class="info-title">Arca del Pacto</h2>
+      <p id="info-measure" class="info-measure">2.5 × 1.5 × 1.5 codos · 1.12 × 0.68 × 0.68 m</p>
+      <p id="info-desc" class="info-desc"></p>
+    </aside>
+
+    <!-- Pantalla inicial -->
+    <section id="start-overlay" class="overlay start-overlay">
+      <div class="overlay-card start-card">
+        <p class="eyebrow">Éxodo 25–27 · 30 · 36–38</p>
+        <h1 class="hero-title">El Tabernáculo</h1>
+        <p class="hero-subtitle">Mishkán · Recorrido 3D a escala real en primera persona</p>
+
+        <p class="hero-intro">
+          Camina desde el desierto del Sinaí por el atrio de lino blanco, atraviesa los tres
+          umbrales sagrados y descubre el interior iluminado por la Menorá y el Arca del Pacto.
+        </p>
+
+        <button id="btn-start" class="btn-primary">Iniciar recorrido</button>
+
+        <div class="controls-grid">
+          <div><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> <span>Caminar</span></div>
+          <div><kbd>Shift</kbd> <span>Paso rápido</span></div>
+          <div><kbd>Mouse</kbd> <span>Mirar alrededor</span></div>
+          <div><kbd>E</kbd> / <kbd>Clic</kbd> <span>Cortina / Inspeccionar</span></div>
+          <div><kbd>1</kbd>–<kbd>4</kbd> <span>Ir a cada zona</span></div>
+          <div><kbd>V</kbd> <span>Vista aérea orbital</span></div>
+          <div><kbd>ESC</kbd> <span>Pausa y opciones</span></div>
+        </div>
+
+        <p class="scale-note">Escala 1:1 · 1 codo bíblico = 0.45 m · Entrada orientada al Este (+X)</p>
+      </div>
+    </section>
+
+    <!-- Menú de pausa -->
+    <section id="pause-overlay" class="overlay pause-overlay hidden">
+      <div class="overlay-card pause-card">
+        <div class="pause-header">
+          <div>
+            <p class="eyebrow">Recorrido en pausa</p>
+            <h2 class="pause-title">El Tabernáculo</h2>
+          </div>
+          <button id="btn-resume" class="btn-primary btn-compact">Reanudar</button>
+        </div>
+
+        <div class="pause-section">
+          <h3>Ir a una zona</h3>
+          <div class="teleport-grid">
+            <button class="btn-option" data-teleport="1">
+              <kbd>1</kbd> Entrada del Atrio
+            </button>
+            <button class="btn-option" data-teleport="2">
+              <kbd>2</kbd> Centro del Atrio
+            </button>
+            <button class="btn-option" data-teleport="3">
+              <kbd>3</kbd> Lugar Santo
+            </button>
+            <button class="btn-option" data-teleport="4">
+              <kbd>4</kbd> Lugar Santísimo
+            </button>
+          </div>
+        </div>
+
+        <div class="pause-section">
+          <h3>Hora del día</h3>
+          <div class="time-grid">
+            <button class="btn-option active" data-time="day">Día</button>
+            <button class="btn-option" data-time="sunset">Atardecer</button>
+            <button class="btn-option" data-time="night">Noche</button>
+          </div>
+        </div>
+
+        <div class="pause-section">
+          <h3>Cubiertas del techo (4 capas)</h3>
+          <div class="layers-grid">
+            <label class="toggle-item">
+              <input type="checkbox" data-layer="lino" checked />
+              <span>1. Lino con querubines (interior)</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" data-layer="peloCabra" checked />
+              <span>2. Pelo de cabra oscuro</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" data-layer="pielCarnero" checked />
+              <span>3. Piel de carnero teñida de rojo</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" data-layer="cuero" checked />
+              <span>4. Cuero oscuro exterior</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="pause-section pause-row">
+          <label class="toggle-item">
+            <input type="checkbox" id="toggle-headbob" checked />
+            <span>Movimiento suave al caminar (head-bob)</span>
+          </label>
+          <button id="btn-aerial" class="btn-option btn-aerial">
+            <kbd>V</kbd> Vista aérea orbital
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controles táctiles (solo visibles en móvil/tablet) -->
+    <div id="mobile-controls" class="mobile-controls hidden">
+      <div id="joystick-zone" class="joystick-zone" aria-label="Control de movimiento">
+        <div id="joystick-base" class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div class="mobile-actions">
+        <button id="btn-mobile-menu" class="mobile-btn" aria-label="Menú">Menú</button>
+        <button id="btn-mobile-aerial" class="mobile-btn" aria-label="Vista aérea">Aérea</button>
+        <button id="btn-mobile-interact" class="mobile-btn mobile-btn-primary" aria-label="Interactuar">Usar</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
