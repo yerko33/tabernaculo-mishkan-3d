@@ -162,14 +162,66 @@ function createCampTent(x, z, rotY, colorPair, shared) {
   lowTable.position.set(-0.85, 0.34, -0.55);
   g.add(lowTable);
 
-  // Cuenco y lámpara de aceite de barro sobre la mesa
+  // Cuenco, platos, taza y lámpara de aceite de barro sobre la mesa
   const bowl = new THREE.Mesh(shared.bowlGeo, shared.clayMat);
-  bowl.position.set(-1.02, 0.4, -0.52);
+  bowl.position.set(-1.05, 0.4, -0.52);
+  const plate1 = new THREE.Mesh(shared.plateGeo, shared.clayMat);
+  plate1.position.set(-0.78, 0.388, -0.42);
+  const plate2 = new THREE.Mesh(shared.plateGeo, shared.clayDarkMat);
+  plate2.position.set(-0.78, 0.405, -0.42);
+  const cup = new THREE.Mesh(shared.cupGeo, shared.clayDarkMat);
+  cup.position.set(-0.56, 0.42, -0.45);
   const oilLamp = new THREE.Mesh(shared.lampGeo, shared.clayDarkMat);
-  oilLamp.position.set(-0.66, 0.39, -0.58);
+  oilLamp.position.set(-0.66, 0.39, -0.62);
   const lampFlame = new THREE.Mesh(shared.lampFlameGeo, shared.lampFlameMat);
-  lampFlame.position.set(-0.62, 0.43, -0.58);
-  g.add(bowl, oilLamp, lampFlame);
+  lampFlame.position.set(-0.62, 0.43, -0.62);
+  g.add(bowl, plate1, plate2, cup, oilLamp, lampFlame);
+
+  // Cesta de mimbre con panes planos junto a la mesa
+  const basket = new THREE.Mesh(shared.basketGeo, shared.wickerMat);
+  basket.position.set(-1.58, 0.12, -0.35);
+  const bLoaf1 = new THREE.Mesh(shared.flatBreadGeo, shared.breadMat);
+  bLoaf1.position.set(-1.56, 0.25, -0.33);
+  const bLoaf2 = new THREE.Mesh(shared.flatBreadGeo, shared.breadMat);
+  bLoaf2.position.set(-1.61, 0.275, -0.38);
+  g.add(basket, bLoaf1, bLoaf2);
+
+  // Molino manual de piedra (mortero y mano) para moler harina
+  const millBase = new THREE.Mesh(shared.millGeo, shared.stoneMat);
+  millBase.position.set(-1.52, 0.08, 0.48);
+  const millTop = new THREE.Mesh(shared.millTopGeo, shared.stoneDarkMat);
+  millTop.position.set(-1.52, 0.19, 0.48);
+  const pestle = new THREE.Mesh(shared.pestleGeo, shared.stoneDarkMat);
+  pestle.position.set(-1.46, 0.25, 0.46);
+  pestle.rotation.z = -0.35;
+  g.add(millBase, millTop, pestle);
+
+  // Arcón / cofre de madera con herraje de bronce junto a la pared trasera
+  const chest = new THREE.Mesh(shared.chestGeo, shared.chestWoodMat);
+  chest.position.set(-0.08, 0.24, -1.26);
+  chest.castShadow = true;
+  const chestLid = new THREE.Mesh(shared.chestLidGeo, shared.woodMat);
+  chestLid.position.set(-0.08, 0.49, -1.26);
+  const clasp = new THREE.Mesh(shared.claspGeo, shared.bronzeMat);
+  clasp.position.set(-0.08, 0.44, -1.03);
+  g.add(chest, chestLid, clasp);
+
+  // Fogón pequeño de piedras con olla de bronce cerca del costado derecho
+  const hearth = new THREE.Mesh(shared.hearthRingGeo, shared.stoneMat);
+  hearth.rotation.x = Math.PI / 2;
+  hearth.position.set(1.52, 0.05, 0.56);
+  const embers = new THREE.Mesh(shared.emberDiscGeo, shared.emberMat);
+  embers.rotation.x = -Math.PI / 2;
+  embers.position.set(1.52, 0.03, 0.56);
+  const pot = new THREE.Mesh(shared.potGeo, shared.bronzeMat);
+  pot.position.set(1.52, 0.16, 0.56);
+  g.add(hearth, embers, pot);
+
+  // Segunda estera enrollada de reserva en el rincón trasero derecho
+  const roll = new THREE.Mesh(shared.rollMatGeo, shared.blanketAltMat);
+  roll.rotation.z = Math.PI / 2;
+  roll.position.set(1.62, 0.11, -1.16);
+  g.add(roll);
 
   // Esteras / mantas enrolladas para dormir en el lado derecho
   const bedMat = new THREE.Mesh(shared.bedGeo, shared.blanketMat);
@@ -319,6 +371,29 @@ export function buildCampAndTribes(collisions) {
     clayDarkMat: new THREE.MeshStandardMaterial({ color: 0x7a4e33, roughness: 0.9 }),
     blanketMat: new THREE.MeshStandardMaterial({ color: 0xc2aa86, roughness: 0.95 }),
     linenMat: new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.94 }),
+    // Geometrías y materiales compartidos de los utensilios adicionales
+    plateGeo: new THREE.CylinderGeometry(0.11, 0.085, 0.018, 12),
+    cupGeo: new THREE.CylinderGeometry(0.042, 0.032, 0.085, 10),
+    basketGeo: new THREE.CylinderGeometry(0.22, 0.17, 0.24, 14),
+    flatBreadGeo: new THREE.CylinderGeometry(0.1, 0.1, 0.024, 12),
+    millGeo: new THREE.CylinderGeometry(0.2, 0.23, 0.16, 12),
+    millTopGeo: new THREE.CylinderGeometry(0.14, 0.17, 0.08, 12),
+    pestleGeo: new THREE.CylinderGeometry(0.025, 0.036, 0.22, 8),
+    chestGeo: new THREE.BoxGeometry(0.86, 0.46, 0.46),
+    chestLidGeo: new THREE.BoxGeometry(0.9, 0.06, 0.5),
+    claspGeo: new THREE.BoxGeometry(0.08, 0.08, 0.03),
+    hearthRingGeo: new THREE.TorusGeometry(0.22, 0.055, 8, 12),
+    emberDiscGeo: new THREE.CircleGeometry(0.18, 12),
+    potGeo: new THREE.SphereGeometry(0.16, 12, 10, 0, Math.PI * 2, Math.PI * 0.28, Math.PI * 0.72),
+    rollMatGeo: new THREE.CylinderGeometry(0.11, 0.11, 0.92, 10),
+    wickerMat: new THREE.MeshStandardMaterial({ color: 0xb69058, roughness: 0.95 }),
+    breadMat: new THREE.MeshStandardMaterial({ color: 0xc99658, roughness: 0.88 }),
+    stoneMat: new THREE.MeshStandardMaterial({ color: 0x7b756c, roughness: 0.96 }),
+    stoneDarkMat: new THREE.MeshStandardMaterial({ color: 0x57524b, roughness: 0.96 }),
+    chestWoodMat: new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.9 }),
+    bronzeMat: new THREE.MeshStandardMaterial({ color: 0x7e5330, metalness: 0.78, roughness: 0.42 }),
+    emberMat: new THREE.MeshStandardMaterial({ color: 0x3b1709, emissive: 0xd94b14, emissiveIntensity: 0.9 }),
+    blanketAltMat: new THREE.MeshStandardMaterial({ color: 0x997960, roughness: 0.95 }),
     lampFlameMat: new THREE.MeshBasicMaterial({ color: 0xffc663 }),
   };
 
@@ -424,6 +499,49 @@ export function buildCampAndTribes(collisions) {
       group.add(tentObj.group);
       tents.push(tentObj);
 
+      // Mujer israelita dentro de cada tienda atendiendo el hogar (mesa/cesta/fogón)
+      const wife = createBiblicalFigure({
+        tunicColor: tPalette(idx + tIdx + 1),
+        mantleColor: mPalette(idx + tIdx + 3),
+        headColor: hPalette(idx + tIdx),
+        isWoman: true,
+        heightScale: 0.92 + ((idx + tIdx) % 3) * 0.02,
+      });
+      wife.group.position.set(-0.32, 0, -0.05);
+      wife.group.rotation.y = Math.PI * 0.78; // orientada hacia la mesa y la cesta
+      tagInspectable(wife.group, {
+        title: `Mujer de la tribu de ${tribe.name}`,
+        ref: 'Éxodo 35:25-26 · Números 2',
+        measure: `Interior de tienda · ${tribe.side}`,
+        desc: 'Las mujeres israelitas preparaban el pan, hilaban lino y lana y cuidaban el hogar en el campamento alrededor del Tabernáculo.',
+      });
+      tentObj.group.add(wife.group);
+      villagers.push({ ...wife, phase: (idx * 6 + tIdx) * 0.9, isWorker: true });
+
+      // Niño o niña realista dentro de la tienda (en 2 de cada 3 tiendas, variando edades)
+      if ((idx + tIdx) % 3 !== 2) {
+        const isGirl = (idx + tIdx) % 2 === 1;
+        const child = createBiblicalFigure({
+          tunicColor: tPalette(idx + tIdx + 4),
+          sashColor: isGirl ? 0x8f453b : 0x6b5239,
+          headColor: hPalette(idx + tIdx + 2),
+          isChild: true,
+          isWoman: isGirl,
+          hasBeard: false,
+          heightScale: 0.56 + ((idx + tIdx) % 3) * 0.07,
+        });
+        child.group.position.set(0.62, 0, 0.25);
+        child.group.rotation.y = -Math.PI * 0.35; // mirando hacia su madre / la entrada
+        tagInspectable(child.group, {
+          title: isGirl ? `Niña de la tribu de ${tribe.name}` : `Niño de la tribu de ${tribe.name}`,
+          ref: 'Éxodo 12:37 · Números 2',
+          measure: `Familia en el campamento · ${tribe.side}`,
+          desc: 'Familias enteras habitaban las tiendas de cada tribu en el desierto del Sinaí, reunidas alrededor del Tabernáculo.',
+        });
+        tentObj.group.add(child.group);
+        villagers.push({ ...child, phase: (idx * 6 + tIdx) * 1.4 + 0.5, isChild: true });
+      }
+
       // Colisiones AABB exactas: cerrada por atrás, lados y bordes frontales; solo entrada central abierta
       if (collisions) {
         const wallT = 0.2;
@@ -514,10 +632,18 @@ export function buildCampAndTribes(collisions) {
       for (const b of banners) {
         b.mesh.rotation.y = b.baseRotY + Math.sin(elapsed * 1.45 + b.phase) * 0.07;
       }
-      // Movimiento sutil de respiración/espera en las personas
+      // Movimiento sutil de respiración/espera y actividad en mujeres/niños
       for (const v of villagers) {
-        v.leftArm.rotation.x = Math.sin(elapsed * 0.9 + v.phase) * 0.05;
-        v.rightArm.rotation.x = Math.cos(elapsed * 0.85 + v.phase) * 0.05;
+        if (v.isWorker) {
+          v.leftArm.rotation.x = -0.58 + Math.sin(elapsed * 1.5 + v.phase) * 0.08;
+          v.rightArm.rotation.x = -0.62 + Math.cos(elapsed * 1.5 + v.phase) * 0.1;
+        } else if (v.isChild) {
+          v.leftArm.rotation.x = Math.sin(elapsed * 1.8 + v.phase) * 0.12;
+          v.rightArm.rotation.x = Math.cos(elapsed * 1.6 + v.phase) * 0.12;
+        } else {
+          v.leftArm.rotation.x = Math.sin(elapsed * 0.9 + v.phase) * 0.05;
+          v.rightArm.rotation.x = Math.cos(elapsed * 0.85 + v.phase) * 0.05;
+        }
       }
       // Abrir suavemente las cortinas de la entrada de cualquier tienda al acercarse
       for (const t of tents) {

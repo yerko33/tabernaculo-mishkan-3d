@@ -109,6 +109,7 @@ export function createBiblicalFigure({
   heightScale = 1.0,
   hasBeard = true,
   isWoman = false,
+  isChild = false,
   isPriest = false,
   isHighPriest = false,
   ephodMat = null,
@@ -389,7 +390,7 @@ export function createBiblicalFigure({
   }
 
   // Barba esculpida integrada a la mandíbula (hombres y sacerdotes)
-  if (hasBeard && !isWoman) {
+  if (hasBeard && !isWoman && !isChild) {
     const beardMat = makeClothMat(0x3a2a1d);
     const beardProfile = [
       new THREE.Vector2(0.001, -0.055),
@@ -421,6 +422,15 @@ export function createBiblicalFigure({
       plate.position.set(0, 1.662, 0.102);
       group.add(plate);
     }
+  } else if (isChild) {
+    // Cabello oscuro natural juvenil (sin velo ni turbante adulto)
+    const hairMat = makeClothMat(0x2f2117);
+    const hair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.104, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      hairMat
+    );
+    hair.position.set(0, 1.622, -0.008);
+    group.add(hair);
   } else if (isWoman) {
     const veilMat = makeClothMat(headColor);
     const veil = new THREE.Mesh(
