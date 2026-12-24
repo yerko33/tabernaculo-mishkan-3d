@@ -105,9 +105,9 @@ function createCampTent(x, z, rotY, colorPair, shared) {
   g.rotation.y = rotY;
 
   const w = 4.6;
-  const d = 3.2;
-  const ridgeH = 2.35;
-  const eaveH = 1.48;
+  const d = 3.4;
+  const ridgeH = 3.15;
+  const eaveH = 2.15;
 
   const roofMat = shared.roofMats[colorPair];
   const wallMat = shared.wallMats[colorPair];
@@ -234,7 +234,7 @@ function createCampTent(x, z, rotY, colorPair, shared) {
   };
 }
 
-export function buildCampAndTribes() {
+export function buildCampAndTribes(collisions) {
   const group = new THREE.Group();
   group.name = 'TribesCamp';
 
@@ -253,9 +253,9 @@ export function buildCampAndTribes() {
 
   // Geometrías y materiales compartidos para las 72 tiendas (óptimo rendimiento en móvil)
   const tw = 4.6;
-  const td = 3.2;
-  const ridgeH = 2.35;
-  const eaveH = 1.48;
+  const td = 3.4;
+  const ridgeH = 3.15;
+  const eaveH = 2.15;
   const roofGeo = new THREE.PlaneGeometry(tw, td, 12, 8);
   roofGeo.rotateX(-Math.PI / 2);
   const rPos = roofGeo.attributes.position;
@@ -326,8 +326,31 @@ export function buildCampAndTribes() {
     const tribeGroup = new THREE.Group();
     tribeGroup.position.set(tribe.x, 0, tribe.z);
 
-    // Orientar el estandarte hacia el Tabernáculo (el centro)
-    const lookAngle = Math.atan2(-tribe.x, -tribe.z);
+    // Orientar limpiamente según el lado cardinal (Números 2: campamento cuadrado hacia el Tabernáculo)
+    const isEastWest = Math.abs(tribe.x) > Math.abs(tribe.z);
+    let cardinalAngle = 0;
+    let outX = 0;
+    let outZ = 0;
+    if (isEastWest) {
+      if (tribe.x > 0) {
+        // Este -> mirando al Oeste (-X)
+        cardinalAngle = -Math.PI / 2;
+        outX = 1;
+      } else {
+        // Oeste -> mirando al Este (+X)
+        cardinalAngle = Math.PI / 2;
+        outX = -1;
+      }
+    } else if (tribe.z > 0) {
+      // Sur -> mirando al Norte (-Z)
+      cardinalAngle = Math.PI;
+      outZ = 1;
+    } else {
+      // Norte -> mirando al Sur (+Z)
+      cardinalAngle = 0;
+      outZ = -1;
+    }
+    const lookAngle = cardinalAngle;
 
     // Grupo girado hacia el Tabernáculo para que el mástil quede SIEMPRE por detrás del estandarte
     const bannerRig = new THREE.Group();
@@ -377,31 +400,61 @@ export function buildCampAndTribes() {
     tribeGroup.add(bannerRig);
     banners.push({ mesh: bannerRig, baseRotY: lookAngle, phase: idx * 0.7 });
 
-    // 6 tiendas por tribu en 2 filas paralelas de 3 tiendas (una detrás de la otra)
-    const outX = tribe.x === 0 ? 0 : Math.sign(tribe.x);
-    const outZ = tribe.z === 0 ? 0 : Math.sign(tribe.z);
+    // 6 tiendas por tribu en 2 filas paralelas de 3 tiendas (una detrás de la otra), alineadas cardinalmente
     const perpX = outZ !== 0 ? 1 : 0;
     const perpZ = outX !== 0 ? 1 : 0;
     const tentOffsets = [
-      { depth: 5.6, side: -3.6 },
-      { depth: 11.8, side: -3.6 },
-      { depth: 18.0, side: -3.6 },
-      { depth: 5.6, side: 3.6 },
-      { depth: 11.8, side: 3.6 },
-      { depth: 18.0, side: 3.6 },
+      { depth: 5.8, side: -3.4 },
+      { depth: 12.0, side: -3.4 },
+      { depth: 18.2, side: -3.4 },
+      { depth: 5.8, side: 3.4 },
+      { depth: 12.0, side: 3.4 },
+      { depth: 18.2, side: 3.4 },
     ];
     tentOffsets.forEach((off, tIdx) => {
-      const tx = outX * off.depth + perpX * off.side;
-      const tz = outZ * off.depth + perpZ * off.side;
+      const tx = tribe.x + outX * off.depth + perpX * off.side;
+      const tz = tribe.z + outZ * off.depth + perpZ * off.side;
       const tentObj = createCampTent(
-        tribe.x + tx,
-        tribe.z + tz,
-        lookAngle,
+        tx,
+        tz,
+        cardinalAngle,
         (idx + tIdx) % tentColors.length,
         shared
       );
       group.add(tentObj.group);
       tents.push(tentObj);
+
+      // Colisiones AABB exactas: cerrada por atrás, lados y bordes frontales; solo entrada central abierta
+      if (collisions) {
+        const wallT = 0.2;
+        const doorHalf = 0.85;
+        const flankW = tw * 0.5 - doorHalf; // 1.45 m cada lado de la entrada central
+        const tId = `tent-${idx}-${tIdx}`;
+
+        // helper para transformar punto local (lx, lz) de la tienda al mundo
+        const cosA = Math.cos(cardinalAngle);
+        const sinA = Math.sin(cardinalAngle);
+        const addLocalBox = (suffix, lx, lz, sizeLX, sizeLZ) => {
+          const wx = tx + lx * cosA + lz * sinA;
+          const wz = tz - lx * sinA + lz * cosA;
+          const rot90 = Math.abs(sinA) > 0.5;
+          collisions.addCenterSize(
+            `${tId}-${suffix}`,
+            wx,
+            wz,
+            rot90 ? sizeLZ : sizeLX,
+            rot90 ? sizeLX : sizeLZ
+          );
+        };
+
+        // Pared trasera y paredes laterales
+        addLocalBox('back', 0, -td * 0.5, tw + wallT, wallT);
+        addLocalBox('left', -tw * 0.5, 0, wallT, td + wallT);
+        addLocalBox('right', tw * 0.5, 0, wallT, td + wallT);
+        // Paños frontales dejando libre solo el centro (-0.85 a +0.85 m)
+        addLocalBox('front-l', -(doorHalf + flankW * 0.5), td * 0.5, flankW, wallT);
+        addLocalBox('front-r', doorHalf + flankW * 0.5, td * 0.5, flankW, wallT);
+      }
     });
 
     // 1 persona de la tribu cerca del estandarte
@@ -472,7 +525,7 @@ export function buildCampAndTribes() {
         const target = dist < 2.9 ? 1 : 0;
         if (Math.abs(t.open - target) > 0.005) {
           t.open += (target - t.open) * Math.min(1, dt * 3.8);
-          const sc = THREE.MathUtils.lerp(1, 0.24, t.open);
+          const sc = THREE.MathUtils.lerp(1, 0.56, t.open);
           t.leftPivot.scale.x = sc;
           t.rightPivot.scale.x = sc;
         }

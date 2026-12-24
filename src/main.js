@@ -64,7 +64,7 @@ const courtyard = buildCourtyard(materials, collisions);
 const tent = buildTent(materials, collisions);
 const furniture = buildFurniture(materials, collisions);
 const priests = buildPriestsAndHighPriest(materials);
-const camp = buildCampAndTribes();
+const camp = buildCampAndTribes(collisions);
 
 scene.add(
   environment.group,
