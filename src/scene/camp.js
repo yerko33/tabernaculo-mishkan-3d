@@ -377,18 +377,18 @@ export function buildCampAndTribes() {
     tribeGroup.add(bannerRig);
     banners.push({ mesh: bannerRig, baseRotY: lookAngle, phase: idx * 0.7 });
 
-    // 6 tiendas por cada tribu dispuestas en dos filas ordenadas hacia el exterior
+    // 6 tiendas por tribu en 2 filas paralelas de 3 tiendas (una detrás de la otra)
     const outX = tribe.x === 0 ? 0 : Math.sign(tribe.x);
     const outZ = tribe.z === 0 ? 0 : Math.sign(tribe.z);
     const perpX = outZ !== 0 ? 1 : 0;
     const perpZ = outX !== 0 ? 1 : 0;
     const tentOffsets = [
-      { depth: 5.2, side: -4.2 },
-      { depth: 5.2, side: 0.0 },
-      { depth: 5.2, side: 4.2 },
-      { depth: 11.4, side: -4.4 },
-      { depth: 11.4, side: 0.0 },
-      { depth: 11.4, side: 4.4 },
+      { depth: 5.6, side: -3.6 },
+      { depth: 11.8, side: -3.6 },
+      { depth: 18.0, side: -3.6 },
+      { depth: 5.6, side: 3.6 },
+      { depth: 11.8, side: 3.6 },
+      { depth: 18.0, side: 3.6 },
     ];
     tentOffsets.forEach((off, tIdx) => {
       const tx = outX * off.depth + perpX * off.side;
@@ -396,7 +396,7 @@ export function buildCampAndTribes() {
       const tentObj = createCampTent(
         tribe.x + tx,
         tribe.z + tz,
-        lookAngle + ((tIdx % 3) - 1) * 0.08,
+        lookAngle,
         (idx + tIdx) % tentColors.length,
         shared
       );

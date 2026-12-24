@@ -94,10 +94,10 @@ export const FURNITURE = {
 };
 
 export const WORLD_BOUNDS = {
-  minX: -72,
-  maxX: 72,
-  minZ: -64,
-  maxZ: 64,
+  minX: -80,
+  maxX: 80,
+  minZ: -72,
+  maxZ: 72,
 };
 
 // Puntos de teletransporte (teclas 1–4)
