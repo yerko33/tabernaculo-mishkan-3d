@@ -150,19 +150,31 @@ export function createBiblicalFigure({
     group.add(strap, ankleStrap);
   }
 
-  // Túnica principal (ketonet) con proporciones anatómicas naturales
-  const robeProfile = [
-    new THREE.Vector2(0.001, 0.095),
-    new THREE.Vector2(0.222, 0.095),
-    new THREE.Vector2(0.212, 0.19),
-    new THREE.Vector2(0.175, 0.52),
-    new THREE.Vector2(0.145, 0.92),
-    new THREE.Vector2(0.155, 1.08),
-    new THREE.Vector2(0.195, 1.32),
-    new THREE.Vector2(0.145, 1.445),
-    new THREE.Vector2(0.058, 1.49),
-    new THREE.Vector2(0.001, 1.49),
-  ];
+  // Túnica principal (ketonet): más corta y holgada para niños, larga y drapeada para adultos
+  const robeProfile = isChild
+    ? [
+        new THREE.Vector2(0.001, 0.24),
+        new THREE.Vector2(0.205, 0.24),
+        new THREE.Vector2(0.195, 0.42),
+        new THREE.Vector2(0.175, 0.72),
+        new THREE.Vector2(0.165, 1.02),
+        new THREE.Vector2(0.195, 1.26),
+        new THREE.Vector2(0.145, 1.42),
+        new THREE.Vector2(0.06, 1.48),
+        new THREE.Vector2(0.001, 1.48),
+      ]
+    : [
+        new THREE.Vector2(0.001, 0.095),
+        new THREE.Vector2(0.222, 0.095),
+        new THREE.Vector2(0.212, 0.19),
+        new THREE.Vector2(0.175, 0.52),
+        new THREE.Vector2(0.145, 0.92),
+        new THREE.Vector2(0.155, 1.08),
+        new THREE.Vector2(0.195, 1.32),
+        new THREE.Vector2(0.145, 1.445),
+        new THREE.Vector2(0.058, 1.49),
+        new THREE.Vector2(0.001, 1.49),
+      ];
   const robe = new THREE.Mesh(new THREE.LatheGeometry(robeProfile, 22), tunicMat);
   robe.scale.set(1.02, 1.0, 0.72);
   robe.castShadow = true;
@@ -171,29 +183,58 @@ export function createBiblicalFigure({
 
   // Hombros redondeados para mejor silueta
   const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 12), tunicMat);
-  shoulderCap.scale.set(1.22, 0.42, 0.72);
+  shoulderCap.scale.set(isChild ? 1.1 : 1.22, 0.42, 0.72);
   shoulderCap.position.set(0, 1.39, 0);
   group.add(shoulderCap);
 
-  // Cinto / faja bordada (avnet)
-  const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.154, 0.158, 0.11, 18), sashMat);
-  sash.scale.set(1.02, 1.0, 0.75);
-  sash.position.y = 0.98;
-  group.add(sash);
+  // Cinto / cordón en la cintura
+  if (isChild) {
+    const cordBelt = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.016, 8, 20), sashMat);
+    cordBelt.rotation.x = Math.PI / 2;
+    cordBelt.scale.set(1.12, 0.8, 1.0);
+    cordBelt.position.y = 0.94;
+    group.add(cordBelt);
+  } else {
+    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.154, 0.158, 0.11, 18), sashMat);
+    sash.scale.set(1.02, 1.0, 0.75);
+    sash.position.y = 0.98;
+    group.add(sash);
+  }
 
-  // Manto exterior (simlah) drapeado en diagonal sobre los hombros para el pueblo
-  if (mantleColor && !isHighPriest && !isPriest) {
+  // Chal / manto exterior bien ajustado sobre los hombros y espalda (sin aspecto de cono rígido)
+  if (mantleColor && !isHighPriest && !isPriest && !isChild) {
     const mantleMat = makeClothMat(mantleColor);
     mantleMat.side = THREE.DoubleSide;
-    const mantle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.185, 0.242, 0.78, 16, 1, true, 0, Math.PI * 1.45),
-      mantleMat
-    );
-    mantle.rotation.y = Math.PI * 0.28;
-    mantle.position.y = 1.05;
-    mantle.scale.set(1.02, 1.0, 0.78);
-    mantle.castShadow = true;
-    group.add(mantle);
+    if (isWoman) {
+      // Chal suave ajustado sobre los hombros con caída natural por la espalda
+      const capeShoulder = new THREE.Mesh(
+        new THREE.SphereGeometry(0.205, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.44),
+        mantleMat
+      );
+      capeShoulder.scale.set(1.08, 0.65, 0.82);
+      capeShoulder.position.set(0, 1.32, -0.01);
+      capeShoulder.castShadow = true;
+      group.add(capeShoulder);
+
+      const shawlBack = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.192, 0.232, 0.74, 16, 1, true, Math.PI * 0.62, Math.PI * 0.76),
+        mantleMat
+      );
+      shawlBack.scale.set(1.05, 1.0, 0.78);
+      shawlBack.position.set(0, 1.0, -0.012);
+      shawlBack.castShadow = true;
+      group.add(shawlBack);
+    } else {
+      const mantle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.19, 0.228, 0.66, 16, 1, true, 0, Math.PI * 1.25),
+        mantleMat
+      );
+      mantle.rotation.y = Math.PI * 0.38;
+      mantle.position.y = 1.08;
+      mantle.scale.set(1.04, 1.0, 0.78);
+      mantle.castShadow = true;
+      group.add(mantle);
+    }
   }
 
   // Vestiduras específicas del Sumo Sacerdote (Éxodo 28) — capas bien separadas sin cortes
@@ -364,28 +405,29 @@ export function createBiblicalFigure({
     handAnchors.push(handAnchor);
   }
 
-  // Cuello y cabeza con proporción realista (~1:7.2)
+  // Cuello y cabeza con proporción natural (cabeza ligeramente más grande en niños)
+  const headScale = isChild ? 1.18 : 1.0;
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.095, 12), skinMat);
   neck.position.y = 1.495;
   group.add(neck);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.098, 16, 16), skinMat);
-  head.scale.set(0.88, 1.08, 0.96);
-  head.position.y = 1.605;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.098 * headScale, 16, 16), skinMat);
+  head.scale.set(0.9, isChild ? 1.02 : 1.08, 0.96);
+  head.position.y = isChild ? 1.615 : 1.605;
   head.castShadow = true;
   group.add(head);
 
   // Puente nasal sutil para dar perfil humano real
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.042, 0.034), skinMat);
-  nose.position.set(0, 1.6, 0.092);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.02, isChild ? 0.03 : 0.042, 0.03), skinMat);
+  nose.position.set(0, isChild ? 1.612 : 1.6, 0.092 * headScale);
   nose.rotation.x = -0.22;
   group.add(nose);
 
   // Ojos discretos bajo el arco superciliar
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0x261a12, roughness: 0.4 });
   for (const sx of [-0.03, 0.03]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), eyeMat);
-    eye.position.set(sx, 1.615, 0.084);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(isChild ? 0.013 : 0.011, 8, 8), eyeMat);
+    eye.position.set(sx * headScale, isChild ? 1.628 : 1.615, 0.084 * headScale);
     group.add(eye);
   }
 
@@ -423,25 +465,53 @@ export function createBiblicalFigure({
       group.add(plate);
     }
   } else if (isChild) {
-    // Cabello oscuro natural juvenil (sin velo ni turbante adulto)
+    // Cabello oscuro juvenil con volumen natural en sienes y nuca
     const hairMat = makeClothMat(0x2f2117);
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.104, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    const hairTop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.118, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
       hairMat
     );
-    hair.position.set(0, 1.622, -0.008);
-    group.add(hair);
+    hairTop.position.set(0, 1.632, -0.01);
+    group.add(hairTop);
+
+    const napeHair = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), hairMat);
+    napeHair.scale.set(1.08, 0.88, 0.72);
+    napeHair.position.set(0, 1.568, -0.058);
+    group.add(napeHair);
+
+    if (isWoman) {
+      // Cinta / pañuelo tejido para niñas
+      const ribbon = new THREE.Mesh(
+        new THREE.TorusGeometry(0.112, 0.012, 6, 18),
+        makeClothMat(headColor)
+      );
+      ribbon.rotation.x = Math.PI / 2 - 0.16;
+      ribbon.position.set(0, 1.675, 0);
+      group.add(ribbon);
+    }
   } else if (isWoman) {
     const veilMat = makeClothMat(headColor);
+    veilMat.side = THREE.DoubleSide;
     const veil = new THREE.Mesh(
-      new THREE.SphereGeometry(0.112, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.SphereGeometry(0.116, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
       veilMat
     );
-    veil.position.y = 1.62;
-    const backDrape = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.13, 0.42, 10), veilMat);
-    backDrape.position.set(0, 1.44, -0.065);
-    backDrape.scale.set(1.0, 1.0, 0.45);
-    group.add(veil, backDrape);
+    veil.position.set(0, 1.622, -0.004);
+    // Cinta frontal tejida que sujeta el velo con naturalidad
+    const headBand = new THREE.Mesh(
+      new THREE.TorusGeometry(0.104, 0.011, 6, 18),
+      makeClothMat(mantleColor || 0x7c4f2b)
+    );
+    headBand.rotation.x = Math.PI / 2 - 0.16;
+    headBand.position.set(0, 1.662, 0);
+    // Caída curva trasera del velo sobre los hombros (sin forma de tablón plano)
+    const backDrape = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.165, 0.36, 14, 1, true, Math.PI * 0.6, Math.PI * 0.8),
+      veilMat
+    );
+    backDrape.position.set(0, 1.46, -0.02);
+    backDrape.scale.set(1.04, 1.0, 0.82);
+    group.add(veil, headBand, backDrape);
   } else {
     const clothMat = makeClothMat(headColor);
     const cloth = new THREE.Mesh(
