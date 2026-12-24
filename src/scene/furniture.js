@@ -628,121 +628,201 @@ export function buildFurniture(materials, collisions) {
     s.closePath();
 
     return new THREE.ExtrudeGeometry(s, {
-      depth: 0.018,
+      depth: 0.012,
       bevelEnabled: true,
       bevelSegments: 2,
       steps: 1,
-      bevelSize: 0.006,
-      bevelThickness: 0.006,
+      bevelSize: 0.005,
+      bevelThickness: 0.005,
     });
   }
 
   function createCherub(material) {
     const c = new THREE.Group();
 
-    // Túnica drapeada arrodillada / base esculpida
+    // Base arrodillada con rodillas y pliegues suaves sobre el propiciatorio
+    const kneelingBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.105, 0.132, 0.075, 22),
+      material
+    );
+    kneelingBase.scale.set(1.04, 1.0, 0.96);
+    kneelingBase.position.set(0, 0.037, 0.012);
+    kneelingBase.castShadow = true;
+    c.add(kneelingBase);
+
+    for (const sx of [-1, 1]) {
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), material);
+      knee.scale.set(0.86, 0.78, 1.35);
+      knee.position.set(sx * 0.054, 0.068, 0.068);
+      c.add(knee);
+    }
+
+    // Torso inclinado suavemente en reverencia hacia el centro del propiciatorio
+    const torsoPivot = new THREE.Group();
+    torsoPivot.position.set(0, 0.065, 0.0);
+    torsoPivot.rotation.x = 0.18;
+    c.add(torsoPivot);
+
+    // Túnica principal esculpida
     const robeProfile = [
       new THREE.Vector2(0.001, 0.0),
-      new THREE.Vector2(0.125, 0.0),
-      new THREE.Vector2(0.115, 0.045),
-      new THREE.Vector2(0.088, 0.12),
-      new THREE.Vector2(0.068, 0.19),
-      new THREE.Vector2(0.082, 0.26),
-      new THREE.Vector2(0.066, 0.31),
-      new THREE.Vector2(0.032, 0.335),
-      new THREE.Vector2(0.001, 0.335),
+      new THREE.Vector2(0.118, 0.0),
+      new THREE.Vector2(0.102, 0.07),
+      new THREE.Vector2(0.076, 0.135),
+      new THREE.Vector2(0.092, 0.21),
+      new THREE.Vector2(0.074, 0.268),
+      new THREE.Vector2(0.032, 0.292),
+      new THREE.Vector2(0.001, 0.292),
     ];
-    const robe = new THREE.Mesh(new THREE.LatheGeometry(robeProfile, 20), material);
-    robe.scale.set(1.0, 1.0, 0.85);
+    const robe = new THREE.Mesh(new THREE.LatheGeometry(robeProfile, 26), material);
+    robe.scale.set(1.02, 1.0, 0.8);
     robe.castShadow = true;
-    c.add(robe);
+    torsoPivot.add(robe);
 
-    // Ceñidor / faja dorada en la cintura
-    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.012, 8, 18), material);
-    sash.rotation.x = Math.PI / 2;
-    sash.position.y = 0.19;
-    c.add(sash);
+    // Pliegues verticales sutiles en la túnica
+    const foldGeo = new THREE.CylinderGeometry(0.009, 0.013, 0.18, 8);
+    for (let i = -3; i <= 3; i++) {
+      const ang = i * 0.36;
+      const fold = new THREE.Mesh(foldGeo, material);
+      fold.position.set(Math.sin(ang) * 0.088, 0.09, Math.cos(ang) * 0.068);
+      fold.rotation.z = -Math.sin(ang) * 0.14;
+      torsoPivot.add(fold);
+    }
 
-    // Manto en los hombros
-    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), material);
-    shoulders.scale.set(1.18, 0.52, 0.78);
-    shoulders.position.set(0, 0.29, 0);
-    c.add(shoulders);
+    // Ceñidor doble en la cintura
+    for (const dy of [0.132, 0.146]) {
+      const sash = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.009, 8, 22), material);
+      sash.rotation.x = Math.PI / 2;
+      sash.scale.set(1.04, 0.82, 1.0);
+      sash.position.y = dy;
+      torsoPivot.add(sash);
+    }
 
-    // Cuello y cabeza inclinada mirando reverentemente el propiciatorio
+    // Hombros y manto anatómicos
+    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.086, 18, 14), material);
+    shoulders.scale.set(1.2, 0.48, 0.72);
+    shoulders.position.set(0, 0.245, -0.004);
+    torsoPivot.add(shoulders);
+
+    // Cuello y cabeza inclinada con perfil humano delicado
     const headPivot = new THREE.Group();
-    headPivot.position.set(0, 0.33, 0.01);
-    headPivot.rotation.x = 0.34;
+    headPivot.position.set(0, 0.285, 0.005);
+    headPivot.rotation.x = 0.38;
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, 0.055, 10), material);
-    neck.position.y = 0.02;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.031, 0.056, 12), material);
+    neck.position.y = 0.022;
     headPivot.add(neck);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 16), material);
-    head.scale.set(0.92, 1.06, 0.98);
-    head.position.y = 0.075;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.05, 18, 18), material);
+    head.scale.set(0.88, 1.08, 0.96);
+    head.position.y = 0.076;
     head.castShadow = true;
     headPivot.add(head);
 
-    // Corona / cabellera estilizada
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.054, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), material);
-    hair.position.set(0, 0.08, -0.008);
-    headPivot.add(hair);
+    // Perfil facial sutil (nariz y barbilla)
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.024, 6), material);
+    nose.rotation.x = Math.PI * 0.42;
+    nose.position.set(0, 0.072, 0.048);
+    headPivot.add(nose);
 
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.007, 8, 18), material);
-    band.rotation.x = Math.PI / 2 - 0.18;
-    band.position.set(0, 0.092, 0);
-    headPivot.add(band);
+    const chin = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), material);
+    chin.position.set(0, 0.044, 0.028);
+    headPivot.add(chin);
 
-    c.add(headPivot);
+    // Cabellera esculpida en ondas suaves hacia atrás
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.053, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      material
+    );
+    hairCap.position.set(0, 0.08, -0.008);
+    headPivot.add(hairCap);
 
-    // Brazos recogidos en actitud reverente hacia el frente (+Z)
-    for (const sx of [-1, 1]) {
-      const armCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sx * 0.082, 0.285, 0.0),
-        new THREE.Vector3(sx * 0.092, 0.22, 0.045),
-        new THREE.Vector3(sx * 0.042, 0.195, 0.085),
-      ]);
-      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 12, 0.017, 8, false), material);
-      c.add(arm);
+    for (let h = -2; h <= 2; h++) {
+      const curl = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), material);
+      curl.scale.set(0.9, 1.45, 0.95);
+      curl.position.set(h * 0.022, 0.056, -0.038 + Math.abs(h) * 0.012);
+      headPivot.add(curl);
     }
 
-    // Par de alas esculpidas naciendo claramente desde los omóplatos en la ESPALDA (-Z)
+    const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.006, 8, 22), material);
+    crownBand.rotation.x = Math.PI / 2 - 0.14;
+    crownBand.position.set(0, 0.094, 0.002);
+    headPivot.add(crownBand);
+
+    torsoPivot.add(headPivot);
+
+    // Brazos articulados con manos unidas en actitud de oración/reverencia
+    for (const sx of [-1, 1]) {
+      const armCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx * 0.086, 0.242, -0.004),
+        new THREE.Vector3(sx * 0.096, 0.175, 0.042),
+        new THREE.Vector3(sx * 0.022, 0.178, 0.092),
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 16, 0.016, 10, false), material);
+      arm.castShadow = true;
+      torsoPivot.add(arm);
+
+      const sleeveCuff = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), material);
+      sleeveCuff.position.set(sx * 0.088, 0.228, 0.006);
+      torsoPivot.add(sleeveCuff);
+    }
+    const hands = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), material);
+    hands.scale.set(1.25, 0.9, 0.8);
+    hands.position.set(0, 0.178, 0.094);
+    torsoPivot.add(hands);
+
+    // Alas majestuosas multicapa naciendo desde los omóplatos en la ESPALDA (-Z)
     const wingGeo = createWingGeometry();
-    const featherGeo = new THREE.BoxGeometry(0.16, 0.018, 0.012);
-    const wingRootGeo = new THREE.SphereGeometry(0.026, 10, 10);
+    const longFeatherGeo = new THREE.CylinderGeometry(0.006, 0.019, 0.24, 8);
+    const shortFeatherGeo = new THREE.CylinderGeometry(0.007, 0.018, 0.13, 8);
+    const wingRootGeo = new THREE.SphereGeometry(0.028, 12, 10);
 
     for (const sx of [-1, 1]) {
-      // Articulación visible del ala en la espalda (detrás del torso)
+      // Base muscular del ala en la espalda
       const root = new THREE.Mesh(wingRootGeo, material);
-      root.scale.set(0.85, 1.25, 0.9);
-      root.position.set(sx * 0.036, 0.272, -0.056);
-      c.add(root);
+      root.scale.set(0.8, 1.3, 1.0);
+      root.position.set(sx * 0.036, 0.23, -0.056);
+      torsoPivot.add(root);
 
       const wingGroup = new THREE.Group();
-      wingGroup.position.set(sx * 0.036, 0.272, -0.064);
-      // Nacen hacia atrás/arriba desde la espalda y se arquean hacia el centro (+Z)
-      wingGroup.rotation.y = -Math.PI / 2 + sx * 0.26;
+      wingGroup.position.set(sx * 0.036, 0.23, -0.062);
+      // Salen desde la espalda hacia atrás/arriba y se arquean sobre el propiciatorio
+      wingGroup.rotation.y = -Math.PI / 2 + sx * 0.22;
       wingGroup.rotation.x = sx * -0.14;
-      wingGroup.rotation.z = 0.14;
+      wingGroup.rotation.z = 0.18;
 
       const wingMesh = new THREE.Mesh(wingGeo, material);
-      wingMesh.position.set(-0.02, -0.01, -0.009);
+      wingMesh.position.set(-0.02, -0.01, -0.006);
       wingMesh.castShadow = true;
       wingGroup.add(wingMesh);
 
-      // Relieve de plumas largas sobre cada ala
-      for (let f = 0; f < 5; f++) {
-        const feather = new THREE.Mesh(featherGeo, material);
-        const angle = 0.22 + f * 0.15;
-        const len = 0.13 + f * 0.035;
-        feather.scale.x = len / 0.16;
-        feather.position.set(0.06 + f * 0.045, 0.05 + f * 0.048, sx * 0.012);
-        feather.rotation.z = angle;
+      // Fila primaria de 9 plumas largas en abanico (visibles por ambos lados)
+      for (let f = 0; f < 9; f++) {
+        const t = f / 8;
+        const feather = new THREE.Mesh(longFeatherGeo, material);
+        const lenScale = 0.52 + Math.sin(t * Math.PI * 0.85) * 0.55;
+        feather.scale.set(1.0, lenScale, 0.42);
+        const ang = 0.12 + t * 0.78;
+        feather.position.set(
+          0.06 + t * 0.25,
+          0.03 + t * 0.2,
+          sx * 0.006
+        );
+        feather.rotation.z = -Math.PI / 2 + ang;
         wingGroup.add(feather);
       }
 
-      c.add(wingGroup);
+      // Fila secundaria de 6 plumas cobertoras más cortas cerca del hombro del ala
+      for (let f = 0; f < 6; f++) {
+        const t = f / 5;
+        const covert = new THREE.Mesh(shortFeatherGeo, material);
+        covert.scale.set(1.0, 0.65 + t * 0.35, 0.52);
+        covert.position.set(0.03 + t * 0.16, 0.07 + t * 0.14, sx * 0.014);
+        covert.rotation.z = -Math.PI / 2 + 0.22 + t * 0.62;
+        wingGroup.add(covert);
+      }
+
+      torsoPivot.add(wingGroup);
     }
 
     return c;
