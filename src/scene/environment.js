@@ -75,8 +75,8 @@ export function buildEnvironment(materials) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
 
-    const dx = Math.max(0, Math.abs(x) - (COURTYARD.halfX + 24));
-    const dz = Math.max(0, Math.abs(z) - (COURTYARD.halfZ + 24));
+    const dx = Math.max(0, Math.abs(x) - (COURTYARD.halfX + 34));
+    const dz = Math.max(0, Math.abs(z) - (COURTYARD.halfZ + 34));
     const distOut = Math.sqrt(dx * dx + dz * dz);
 
     if (distOut > 0) {

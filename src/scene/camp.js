@@ -99,7 +99,7 @@ function createTentFabricTexture(baseHex, stripeHex) {
   return tex;
 }
 
-function createCampTent(x, z, rotY, colorPair) {
+function createCampTent(x, z, rotY, colorPair, shared) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
@@ -109,98 +109,106 @@ function createCampTent(x, z, rotY, colorPair) {
   const ridgeH = 2.35;
   const eaveH = 1.48;
 
-  const roofMat = new THREE.MeshStandardMaterial({
-    map: createTentFabricTexture(colorPair[0], colorPair[1]),
-    roughness: 0.96,
-    metalness: 0.0,
-    side: THREE.DoubleSide,
-  });
-  const wallMat = new THREE.MeshStandardMaterial({
-    map: createTentFabricTexture(colorPair[1], colorPair[0]),
-    roughness: 0.97,
-    metalness: 0.0,
-    side: THREE.DoubleSide,
-  });
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x573b24, roughness: 0.9 });
-  const ropeMat = new THREE.LineBasicMaterial({ color: 0xbda27a, transparent: true, opacity: 0.72 });
+  const roofMat = shared.roofMats[colorPair];
+  const wallMat = shared.wallMats[colorPair];
 
-  // Techo de pelo de cabra con ligera caída natural (catenaria) entre postes
-  const roofGeo = new THREE.PlaneGeometry(w, d, 16, 10);
-  roofGeo.rotateX(-Math.PI / 2);
-  const pos = roofGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const px = pos.getX(i);
-    const pz = pos.getZ(i);
-    const normZ = Math.abs(pz) / (d * 0.5);
-    const normX = Math.abs(px) / (w * 0.5);
-    // Altura más alta en la cumbrera central, baja hacia los bordes
-    let y = THREE.MathUtils.lerp(ridgeH, eaveH, Math.pow(normZ, 0.85));
-    // Pequeño pandeo entre postes centrales y esquinas
-    y -= Math.sin(normX * Math.PI) * 0.09 * normZ;
-    y += Math.cos(normX * Math.PI * 1.5) * 0.06 * (1 - normZ);
-    pos.setY(i, y);
-  }
-  roofGeo.computeVertexNormals();
-  const roof = new THREE.Mesh(roofGeo, roofMat);
+  const roof = new THREE.Mesh(shared.roofGeo, roofMat);
   roof.castShadow = true;
   roof.receiveShadow = true;
   g.add(roof);
 
-  // Paredes laterales y trasera colgadas hasta la arena (dejando entrada frontal abierta)
-  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(w, eaveH + 0.06), wallMat);
+  // Pared trasera y paredes laterales
+  const backWall = new THREE.Mesh(shared.backGeo, wallMat);
   backWall.position.set(0, eaveH * 0.5, -d * 0.5);
   backWall.castShadow = true;
   backWall.receiveShadow = true;
   g.add(backWall);
 
-  const sideGeo = new THREE.PlaneGeometry(d, eaveH + 0.06);
   for (const sx of [-1, 1]) {
-    const side = new THREE.Mesh(sideGeo, wallMat);
+    const side = new THREE.Mesh(shared.sideGeo, wallMat);
     side.rotation.y = Math.PI / 2;
     side.position.set(sx * w * 0.5, eaveH * 0.5, 0);
     side.castShadow = true;
     side.receiveShadow = true;
     g.add(side);
-
-    // Paños frontales parciales formando la puerta sombreada
-    const flap = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.28, eaveH + 0.04), wallMat);
-    flap.position.set(sx * (w * 0.36), eaveH * 0.5, d * 0.5);
-    flap.castShadow = true;
-    g.add(flap);
   }
 
-  // Interior sombreado para dar sensación de profundidad real
-  const rug = new THREE.Mesh(
-    new THREE.PlaneGeometry(w - 0.5, d - 0.4),
-    new THREE.MeshStandardMaterial({ color: 0x3a261c, roughness: 0.98 })
-  );
+  // Cortinas frontales CERRADAS por defecto, con abertura central al acercarse
+  const flapW = w * 0.5;
+  const leftPivot = new THREE.Group();
+  leftPivot.position.set(-w * 0.5, eaveH * 0.5, d * 0.5);
+  const leftFlap = new THREE.Mesh(shared.flapGeo, wallMat);
+  leftFlap.position.set(flapW * 0.5, 0, 0);
+  leftFlap.castShadow = true;
+  leftPivot.add(leftFlap);
+
+  const rightPivot = new THREE.Group();
+  rightPivot.position.set(w * 0.5, eaveH * 0.5, d * 0.5);
+  const rightFlap = new THREE.Mesh(shared.flapGeo, wallMat);
+  rightFlap.position.set(-flapW * 0.5, 0, 0);
+  rightFlap.castShadow = true;
+  rightPivot.add(rightFlap);
+
+  g.add(leftPivot, rightPivot);
+
+  // --- Interior con utensilios propios de la época ---
+  const rug = new THREE.Mesh(shared.rugGeo, shared.rugMat);
   rug.rotation.x = -Math.PI / 2;
   rug.position.y = 0.015;
   g.add(rug);
 
-  // Postes de madera interiores y frontales
-  const ridgePoleGeo = new THREE.CylinderGeometry(0.045, 0.055, ridgeH + 0.04, 7);
+  // Mesa baja de madera
+  const lowTable = new THREE.Mesh(shared.tableTopGeo, shared.woodMat);
+  lowTable.position.set(-0.85, 0.34, -0.55);
+  g.add(lowTable);
+
+  // Cuenco y lámpara de aceite de barro sobre la mesa
+  const bowl = new THREE.Mesh(shared.bowlGeo, shared.clayMat);
+  bowl.position.set(-1.02, 0.4, -0.52);
+  const oilLamp = new THREE.Mesh(shared.lampGeo, shared.clayDarkMat);
+  oilLamp.position.set(-0.66, 0.39, -0.58);
+  const lampFlame = new THREE.Mesh(shared.lampFlameGeo, shared.lampFlameMat);
+  lampFlame.position.set(-0.62, 0.43, -0.58);
+  g.add(bowl, oilLamp, lampFlame);
+
+  // Esteras / mantas enrolladas para dormir en el lado derecho
+  const bedMat = new THREE.Mesh(shared.bedGeo, shared.blanketMat);
+  bedMat.rotation.x = -Math.PI / 2;
+  bedMat.position.set(1.05, 0.05, -0.45);
+  const pillow = new THREE.Mesh(shared.pillowGeo, shared.linenMat);
+  pillow.rotation.z = Math.PI / 2;
+  pillow.position.set(1.05, 0.12, -1.0);
+  g.add(bedMat, pillow);
+
+  // Tinajas de agua de barro dentro y junto a la entrada
+  const jar1 = new THREE.Mesh(shared.jarGeo, shared.clayMat);
+  jar1.position.set(-1.55, 0, -1.02);
+  const jar2 = new THREE.Mesh(shared.jarGeo, shared.clayDarkMat);
+  jar2.scale.setScalar(0.82);
+  jar2.position.set(-1.22, 0, -1.08);
+  const jarOut = new THREE.Mesh(shared.jarGeo, shared.clayMat);
+  jarOut.position.set(w * 0.39, 0, d * 0.5 + 0.36);
+  jarOut.castShadow = true;
+  g.add(jar1, jar2, jarOut);
+
+  // Postes de madera interiores y de las esquinas
   for (const px of [-w * 0.28, w * 0.28]) {
-    const p = new THREE.Mesh(ridgePoleGeo, woodMat);
+    const p = new THREE.Mesh(shared.ridgePoleGeo, shared.woodMat);
     p.position.set(px, ridgeH * 0.5, 0);
-    p.castShadow = true;
     g.add(p);
   }
-
-  const cornerPoleGeo = new THREE.CylinderGeometry(0.036, 0.044, eaveH + 0.04, 6);
   const ropeVerts = [];
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const cx = sx * w * 0.5;
       const cz = sz * d * 0.5;
-      const cp = new THREE.Mesh(cornerPoleGeo, woodMat);
+      const cp = new THREE.Mesh(shared.cornerPoleGeo, shared.woodMat);
       cp.position.set(cx, eaveH * 0.5, cz);
       g.add(cp);
 
-      // Estaca y cuerda tensora hacia afuera
-      const stakeX = cx + sx * 1.15;
-      const stakeZ = cz + sz * 0.95;
-      const stake = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.22, 5), woodMat);
+      const stakeX = cx + sx * 1.05;
+      const stakeZ = cz + sz * 0.85;
+      const stake = new THREE.Mesh(shared.stakeGeo, shared.woodMat);
       stake.rotation.x = Math.PI;
       stake.position.set(stakeX, 0.08, stakeZ);
       g.add(stake);
@@ -210,26 +218,20 @@ function createCampTent(x, z, rotY, colorPair) {
   }
   const ropeGeo = new THREE.BufferGeometry();
   ropeGeo.setAttribute('position', new THREE.Float32BufferAttribute(ropeVerts, 3));
-  g.add(new THREE.LineSegments(ropeGeo, ropeMat));
+  g.add(new THREE.LineSegments(ropeGeo, shared.ropeMat));
 
-  // Tinaja de barro discreta junto a la entrada
-  const jarProfile = [
-    new THREE.Vector2(0.01, 0),
-    new THREE.Vector2(0.11, 0.0),
-    new THREE.Vector2(0.16, 0.2),
-    new THREE.Vector2(0.12, 0.38),
-    new THREE.Vector2(0.06, 0.45),
-    new THREE.Vector2(0.08, 0.52),
-  ];
-  const jar = new THREE.Mesh(
-    new THREE.LatheGeometry(jarProfile, 12),
-    new THREE.MeshStandardMaterial({ color: 0xa46b47, roughness: 0.88 })
-  );
-  jar.position.set(w * 0.38, 0, d * 0.5 + 0.38);
-  jar.castShadow = true;
-  g.add(jar);
+  // Posición mundial de la puerta para abrirla al acercarse
+  const doorLocal = new THREE.Vector3(0, 0, d * 0.5);
+  doorLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
 
-  return g;
+  return {
+    group: g,
+    doorX: x + doorLocal.x,
+    doorZ: z + doorLocal.z,
+    leftPivot,
+    rightPivot,
+    open: 0,
+  };
 }
 
 export function buildCampAndTribes() {
@@ -247,6 +249,78 @@ export function buildCampAndTribes() {
 
   const banners = [];
   const villagers = [];
+  const tents = [];
+
+  // Geometrías y materiales compartidos para las 72 tiendas (óptimo rendimiento en móvil)
+  const tw = 4.6;
+  const td = 3.2;
+  const ridgeH = 2.35;
+  const eaveH = 1.48;
+  const roofGeo = new THREE.PlaneGeometry(tw, td, 12, 8);
+  roofGeo.rotateX(-Math.PI / 2);
+  const rPos = roofGeo.attributes.position;
+  for (let i = 0; i < rPos.count; i++) {
+    const px = rPos.getX(i);
+    const pz = rPos.getZ(i);
+    const normZ = Math.abs(pz) / (td * 0.5);
+    const normX = Math.abs(px) / (tw * 0.5);
+    let y = THREE.MathUtils.lerp(ridgeH, eaveH, Math.pow(normZ, 0.85));
+    y -= Math.sin(normX * Math.PI) * 0.09 * normZ;
+    y += Math.cos(normX * Math.PI * 1.5) * 0.06 * (1 - normZ);
+    rPos.setY(i, y);
+  }
+  roofGeo.computeVertexNormals();
+
+  const jarProfile = [
+    new THREE.Vector2(0.01, 0),
+    new THREE.Vector2(0.11, 0.0),
+    new THREE.Vector2(0.16, 0.2),
+    new THREE.Vector2(0.12, 0.38),
+    new THREE.Vector2(0.06, 0.45),
+    new THREE.Vector2(0.08, 0.52),
+  ];
+
+  const shared = {
+    roofGeo,
+    backGeo: new THREE.PlaneGeometry(tw, eaveH + 0.06),
+    sideGeo: new THREE.PlaneGeometry(td, eaveH + 0.06),
+    flapGeo: new THREE.PlaneGeometry(tw * 0.5, eaveH + 0.04),
+    rugGeo: new THREE.PlaneGeometry(tw - 0.55, td - 0.45),
+    tableTopGeo: new THREE.BoxGeometry(0.95, 0.08, 0.55),
+    bowlGeo: new THREE.CylinderGeometry(0.13, 0.07, 0.08, 10),
+    lampGeo: new THREE.CylinderGeometry(0.06, 0.08, 0.04, 8),
+    lampFlameGeo: new THREE.SphereGeometry(0.025, 6, 6),
+    bedGeo: new THREE.PlaneGeometry(1.15, 1.55),
+    pillowGeo: new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8),
+    jarGeo: new THREE.LatheGeometry(jarProfile, 10),
+    ridgePoleGeo: new THREE.CylinderGeometry(0.045, 0.055, ridgeH + 0.04, 6),
+    cornerPoleGeo: new THREE.CylinderGeometry(0.036, 0.044, eaveH + 0.04, 5),
+    stakeGeo: new THREE.ConeGeometry(0.04, 0.22, 5),
+    roofMats: tentColors.map(
+      (cp) =>
+        new THREE.MeshStandardMaterial({
+          map: createTentFabricTexture(cp[0], cp[1]),
+          roughness: 0.96,
+          side: THREE.DoubleSide,
+        })
+    ),
+    wallMats: tentColors.map(
+      (cp) =>
+        new THREE.MeshStandardMaterial({
+          map: createTentFabricTexture(cp[1], cp[0]),
+          roughness: 0.97,
+          side: THREE.DoubleSide,
+        })
+    ),
+    woodMat: new THREE.MeshStandardMaterial({ color: 0x573b24, roughness: 0.9 }),
+    ropeMat: new THREE.LineBasicMaterial({ color: 0xbda27a, transparent: true, opacity: 0.7 }),
+    rugMat: new THREE.MeshStandardMaterial({ color: 0x5e3022, roughness: 0.98 }),
+    clayMat: new THREE.MeshStandardMaterial({ color: 0xa46b47, roughness: 0.88 }),
+    clayDarkMat: new THREE.MeshStandardMaterial({ color: 0x7a4e33, roughness: 0.9 }),
+    blanketMat: new THREE.MeshStandardMaterial({ color: 0xc2aa86, roughness: 0.95 }),
+    linenMat: new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.94 }),
+    lampFlameMat: new THREE.MeshBasicMaterial({ color: 0xffc663 }),
+  };
 
   TRIBES.forEach((tribe, idx) => {
     const tribeGroup = new THREE.Group();
@@ -303,17 +377,32 @@ export function buildCampAndTribes() {
     tribeGroup.add(bannerRig);
     banners.push({ mesh: bannerRig, baseRotY: lookAngle, phase: idx * 0.7 });
 
-    // Grupo de tiendas alrededor de la tribu (hacia el exterior)
+    // 6 tiendas por cada tribu dispuestas en dos filas ordenadas hacia el exterior
     const outX = tribe.x === 0 ? 0 : Math.sign(tribe.x);
     const outZ = tribe.z === 0 ? 0 : Math.sign(tribe.z);
-    for (let t = 0; t < 2; t++) {
-      const sideOff = t === 0 ? -3.2 : 3.2;
-      const tx = outX * 4.8 + (outZ !== 0 ? sideOff : 0);
-      const tz = outZ * 4.8 + (outX !== 0 ? sideOff : 0);
-      tribeGroup.add(
-        createCampTent(tx, tz, lookAngle + (t - 0.5) * 0.4, tentColors[(idx + t) % tentColors.length])
+    const perpX = outZ !== 0 ? 1 : 0;
+    const perpZ = outX !== 0 ? 1 : 0;
+    const tentOffsets = [
+      { depth: 5.2, side: -4.2 },
+      { depth: 5.2, side: 0.0 },
+      { depth: 5.2, side: 4.2 },
+      { depth: 11.4, side: -4.4 },
+      { depth: 11.4, side: 0.0 },
+      { depth: 11.4, side: 4.4 },
+    ];
+    tentOffsets.forEach((off, tIdx) => {
+      const tx = outX * off.depth + perpX * off.side;
+      const tz = outZ * off.depth + perpZ * off.side;
+      const tentObj = createCampTent(
+        tribe.x + tx,
+        tribe.z + tz,
+        lookAngle + ((tIdx % 3) - 1) * 0.08,
+        (idx + tIdx) % tentColors.length,
+        shared
       );
-    }
+      group.add(tentObj.group);
+      tents.push(tentObj);
+    });
 
     // 1 persona de la tribu cerca del estandarte
     const citizen = createBiblicalFigure({
@@ -367,7 +456,7 @@ export function buildCampAndTribes() {
 
   return {
     group,
-    update(elapsed) {
+    update(dt, elapsed, camX = 999, camZ = 999) {
       // Suave ondeo de los 12 estandartes al viento del desierto
       for (const b of banners) {
         b.mesh.rotation.y = b.baseRotY + Math.sin(elapsed * 1.45 + b.phase) * 0.07;
@@ -376,6 +465,17 @@ export function buildCampAndTribes() {
       for (const v of villagers) {
         v.leftArm.rotation.x = Math.sin(elapsed * 0.9 + v.phase) * 0.05;
         v.rightArm.rotation.x = Math.cos(elapsed * 0.85 + v.phase) * 0.05;
+      }
+      // Abrir suavemente las cortinas de la entrada de cualquier tienda al acercarse
+      for (const t of tents) {
+        const dist = Math.hypot(camX - t.doorX, camZ - t.doorZ);
+        const target = dist < 2.9 ? 1 : 0;
+        if (Math.abs(t.open - target) > 0.005) {
+          t.open += (target - t.open) * Math.min(1, dt * 3.8);
+          const sc = THREE.MathUtils.lerp(1, 0.24, t.open);
+          t.leftPivot.scale.x = sc;
+          t.rightPivot.scale.x = sc;
+        }
       }
     },
   };

@@ -301,7 +301,7 @@ function animate() {
   environment.update(dt, elapsed);
   furniture.update(dt, elapsed);
   priests.update(elapsed);
-  camp.update(elapsed);
+  camp.update(dt, elapsed, camera.position.x, camera.position.z);
   lighting.update(dt, elapsed, camera.position.x, camera.position.z, controller.isAerial);
 
   // Animación sutil de las 7 llamas de la Menorá

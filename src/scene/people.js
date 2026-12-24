@@ -195,59 +195,96 @@ export function createBiblicalFigure({
     group.add(mantle);
   }
 
-  // Vestiduras específicas del Sumo Sacerdote (Éxodo 28)
+  // Vestiduras específicas del Sumo Sacerdote (Éxodo 28) — redondeadas y drapeadas
   if (isHighPriest) {
     const blueRobeMat = makeClothMat(0x1b4785);
-    const blueRobe = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.195, 0.235, 1.12, 20),
-      blueRobeMat
-    );
-    blueRobe.scale.set(1.02, 1.0, 0.76);
-    blueRobe.position.y = 0.87;
+    const blueProfile = [
+      new THREE.Vector2(0.001, 0.29),
+      new THREE.Vector2(0.238, 0.29),
+      new THREE.Vector2(0.228, 0.44),
+      new THREE.Vector2(0.195, 0.72),
+      new THREE.Vector2(0.168, 0.96),
+      new THREE.Vector2(0.205, 1.24),
+      new THREE.Vector2(0.185, 1.41),
+      new THREE.Vector2(0.068, 1.46),
+      new THREE.Vector2(0.001, 1.46),
+    ];
+    const blueRobe = new THREE.Mesh(new THREE.LatheGeometry(blueProfile, 24), blueRobeMat);
+    blueRobe.scale.set(1.03, 1.0, 0.76);
     blueRobe.castShadow = true;
+    blueRobe.receiveShadow = true;
     group.add(blueRobe);
 
     // Borde inferior: granadas (púrpura, carmesí, azul) y campanillas de oro
     const pomColors = [0x6e246e, 0x8f1f2b, 0x1b4785];
     for (let i = 0; i < 14; i++) {
       const ang = (i / 14) * Math.PI * 2;
-      const rx = Math.cos(ang) * 0.232;
-      const rz = Math.sin(ang) * 0.174;
+      const rx = Math.cos(ang) * 0.238;
+      const rz = Math.sin(ang) * 0.178;
       const pom = new THREE.Mesh(
         new THREE.SphereGeometry(0.021, 8, 8),
         makeClothMat(pomColors[i % 3])
       );
-      pom.position.set(rx, 0.31, rz);
+      pom.position.set(rx, 0.285, rz);
       group.add(pom);
 
       const bell = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.028, 6), goldMat);
-      bell.position.set(rx * 1.01, 0.275, rz * 1.01);
+      bell.position.set(rx * 1.01, 0.252, rz * 1.01);
       group.add(bell);
     }
 
-    // Efod tejido en oro, azul, púrpura y carmesí (delantal frontal y trasero)
-    const ephodFront = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.56, 0.045), ephodMat);
-    ephodFront.position.set(0, 1.14, 0.125);
+    // Efod curvo drapeado sobre el pecho y la espalda (sin bloques cuadrados)
+    const ephodWrapMat = ephodMat.clone();
+    ephodWrapMat.side = THREE.DoubleSide;
+    const ephodGeoF = new THREE.CylinderGeometry(0.182, 0.172, 0.56, 20, 1, true, -0.95, 1.9);
+    const ephodFront = new THREE.Mesh(ephodGeoF, ephodWrapMat);
+    ephodFront.position.set(0, 1.15, 0.012);
+    ephodFront.scale.set(1.06, 1.0, 0.8);
     ephodFront.castShadow = true;
-    const ephodBack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.54, 0.045), ephodMat);
-    ephodBack.position.set(0, 1.15, -0.12);
+
+    const ephodGeoB = new THREE.CylinderGeometry(0.182, 0.172, 0.54, 20, 1, true, Math.PI - 0.95, 1.9);
+    const ephodBack = new THREE.Mesh(ephodGeoB, ephodWrapMat);
+    ephodBack.position.set(0, 1.16, -0.012);
+    ephodBack.scale.set(1.06, 1.0, 0.8);
     group.add(ephodFront, ephodBack);
 
-    // Hombreras y piedras de ónice en oro
+    // Cinturón bordado curvo del efod
+    const girdle = new THREE.Mesh(
+      new THREE.TorusGeometry(0.174, 0.032, 10, 24),
+      ephodMat
+    );
+    girdle.rotation.x = Math.PI / 2;
+    girdle.scale.set(1.02, 0.78, 1.0);
+    girdle.position.y = 0.96;
+    group.add(girdle);
+
+    // Hombreras redondeadas con piedras de ónice y cadenas de oro
     for (const sx of [-1, 1]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.04, 0.28), ephodMat);
-      strap.position.set(sx * 0.125, 1.425, 0);
-      const shoulderStone = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.028, 0.065), goldMat);
-      shoulderStone.position.set(sx * 0.125, 1.45, 0);
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), goldMat);
-      chain.position.set(sx * 0.09, 1.35, 0.135);
-      chain.rotation.z = sx * -0.18;
+      const strapCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx * 0.115, 1.38, 0.11),
+        new THREE.Vector3(sx * 0.125, 1.44, 0.0),
+        new THREE.Vector3(sx * 0.115, 1.38, -0.11),
+      ]);
+      const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 12, 0.026, 8, false), ephodMat);
+      const shoulderStone = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), goldMat);
+      shoulderStone.scale.set(1.2, 0.55, 1.0);
+      shoulderStone.position.set(sx * 0.125, 1.458, 0);
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.14, 6), goldMat);
+      chain.position.set(sx * 0.088, 1.36, 0.142);
+      chain.rotation.z = sx * -0.2;
       group.add(strap, shoulderStone, chain);
     }
 
-    // Pectoral del juicio con las 12 piedras preciosas
-    const breastplate = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.205, 0.03), breastplateMat);
-    breastplate.position.set(0, 1.24, 0.155);
+    // Pectoral del juicio suavemente curvado sobre el pecho (12 piedras preciosas)
+    const bpGeo = new THREE.PlaneGeometry(0.195, 0.195, 6, 2);
+    const bpPos = bpGeo.attributes.position;
+    for (let i = 0; i < bpPos.count; i++) {
+      const bx = bpPos.getX(i);
+      bpPos.setZ(i, -bx * bx * 1.45);
+    }
+    bpGeo.computeVertexNormals();
+    const breastplate = new THREE.Mesh(bpGeo, breastplateMat);
+    breastplate.position.set(0, 1.24, 0.168);
     group.add(breastplate);
   }
 
@@ -462,7 +499,7 @@ export function buildPriestsAndHighPriest(materials) {
   group.add(altarPriest.group);
   actors.push({ type: 'altar', ...altarPriest });
 
-  // 2. Sacerdote lavándose en la Fuente de Bronce (pegado al borde con ambas manos dentro del agua)
+  // 2. Sacerdote lavándose en la Fuente de Bronce (manos claramente sumergidas en el agua)
   const laverPriest = createBiblicalFigure({
     tunicColor: 0xf1eadb,
     isPriest: true,
@@ -470,7 +507,7 @@ export function buildPriestsAndHighPriest(materials) {
     skinColor: 0xc8956e,
     heightScale: 0.98,
   });
-  laverPriest.group.position.set(FURNITURE.laver.x + 0.98, 0, 0.0);
+  laverPriest.group.position.set(FURNITURE.laver.x + 0.94, 0, 0.0);
   laverPriest.group.rotation.y = -Math.PI / 2; // mirando directamente al centro de la fuente (-X)
   tagInspectable(laverPriest.group, {
     title: 'Sacerdote en la Fuente de Bronce',
@@ -481,6 +518,19 @@ export function buildPriestsAndHighPriest(materials) {
   group.add(laverPriest.group);
   actors.push({ type: 'laver', ...laverPriest });
 
+  // Ondas suaves en el agua donde el sacerdote sumerge sus manos
+  const rippleGeo = new THREE.RingGeometry(0.06, 0.22, 20);
+  const rippleMat = new THREE.MeshBasicMaterial({
+    color: 0xdff2f5,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+  });
+  const ripple = new THREE.Mesh(rippleGeo, rippleMat);
+  ripple.rotation.x = -Math.PI / 2;
+  ripple.position.set(FURNITURE.laver.x + 0.48, 1.036, 0);
+  group.add(ripple);
+
   // 3. Sacerdote atendiendo la Menorá en el Lugar Santo (lado Sur)
   const menorahPriest = createBiblicalFigure({
     tunicColor: 0xf1eadb,
@@ -488,10 +538,10 @@ export function buildPriestsAndHighPriest(materials) {
     ephodMat,
     skinColor: 0xb98560,
   });
-  menorahPriest.group.position.set(FURNITURE.menorah.x + 0.05, 0, FURNITURE.menorah.z - 0.68);
+  menorahPriest.group.position.set(FURNITURE.menorah.x, 0, FURNITURE.menorah.z - 0.54);
   menorahPriest.group.rotation.y = 0; // mirando al Sur (+Z) hacia la Menorá
   const oilFlask = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.048, 0.13, 10), materials.gold);
-  oilFlask.position.set(0, -0.04, 0.04);
+  oilFlask.position.set(0, -0.04, 0.045);
   menorahPriest.rightHand.add(oilFlask);
   tagInspectable(menorahPriest.group, {
     title: 'Sacerdote atendiendo la Menorá',
@@ -502,15 +552,15 @@ export function buildPriestsAndHighPriest(materials) {
   group.add(menorahPriest.group);
   actors.push({ type: 'menorah', ...menorahPriest });
 
-  // 4. Sacerdote junto a la Mesa de los Panes (lado Norte)
+  // 4. Sacerdote junto a la Mesa de los Panes (lado Norte, tocando directamente los panes)
   const tablePriest = createBiblicalFigure({
     tunicColor: 0xf1eadb,
     isPriest: true,
     ephodMat,
     skinColor: 0xc2906a,
-    heightScale: 1.02,
+    heightScale: 1.0,
   });
-  tablePriest.group.position.set(FURNITURE.table.x + 0.0, 0, FURNITURE.table.z + 0.62);
+  tablePriest.group.position.set(FURNITURE.table.x, 0, FURNITURE.table.z + 0.44);
   tablePriest.group.rotation.y = Math.PI; // mirando al Norte (-Z) hacia la Mesa
   tagInspectable(tablePriest.group, {
     title: 'Sacerdote en la Mesa de los Panes',
@@ -555,22 +605,34 @@ export function buildPriestsAndHighPriest(materials) {
           a.rightElbow.rotation.x = -0.45;
           a.leftArm.rotation.x = -0.4 + Math.sin(elapsed * 1.8 + 0.5) * 0.06;
         } else if (a.type === 'laver') {
-          // Ambos brazos se extienden claramente dentro del agua de la fuente (y ≈ 1.00 m)
-          a.rightArm.rotation.x = -1.18 + Math.sin(elapsed * 3.0) * 0.09;
-          a.rightArm.rotation.z = -0.18;
-          a.rightElbow.rotation.x = -0.08 + Math.cos(elapsed * 3.0) * 0.1;
-          a.leftArm.rotation.x = -1.18 + Math.cos(elapsed * 3.0) * 0.09;
-          a.leftArm.rotation.z = 0.18;
-          a.leftElbow.rotation.x = -0.08 + Math.sin(elapsed * 3.0) * 0.1;
+          // Manos sumergidas dentro del agua (y ≈ 0.97 m, bajo la superficie en 1.03 m)
+          a.rightArm.rotation.x = -0.92 + Math.sin(elapsed * 2.8) * 0.07;
+          a.rightArm.rotation.z = -0.22;
+          a.rightElbow.rotation.x = -0.05 + Math.cos(elapsed * 2.8) * 0.08;
+          a.leftArm.rotation.x = -0.92 + Math.cos(elapsed * 2.8) * 0.07;
+          a.leftArm.rotation.z = 0.22;
+          a.leftElbow.rotation.x = -0.05 + Math.sin(elapsed * 2.8) * 0.08;
+          const s = 0.85 + Math.sin(elapsed * 3.5) * 0.22;
+          ripple.scale.set(s, s, 1);
+          ripple.material.opacity = 0.28 + Math.cos(elapsed * 3.5) * 0.14;
         } else if (a.type === 'menorah') {
-          a.rightArm.rotation.x = -1.25 + Math.sin(elapsed * 1.4) * 0.1;
-          a.rightElbow.rotation.x = -0.42;
-          a.leftArm.rotation.x = -0.42 + Math.sin(elapsed * 0.9) * 0.04;
+          // Giro suave hacia cada brazo para verter aceite y arreglar las mechas
+          const sweep = Math.sin(elapsed * 0.72);
+          a.group.rotation.y = sweep * 0.34;
+          const pour = Math.max(0, Math.sin(elapsed * 1.44));
+          a.rightArm.rotation.x = -1.42 - pour * 0.18;
+          a.rightArm.rotation.z = -0.14 + sweep * 0.18;
+          a.rightElbow.rotation.x = -0.35 - pour * 0.22;
+          a.leftArm.rotation.x = -1.18 + Math.sin(elapsed * 1.1) * 0.06;
+          a.leftElbow.rotation.x = -0.45;
         } else if (a.type === 'table') {
-          a.rightArm.rotation.x = -0.78 + Math.sin(elapsed * 1.3) * 0.09;
-          a.leftArm.rotation.x = -0.78 + Math.cos(elapsed * 1.3) * 0.09;
-          a.rightElbow.rotation.x = -0.42;
-          a.leftElbow.rotation.x = -0.42;
+          // Ambas manos bajan y tocan directamente la parte superior de las hileras de panes
+          a.rightArm.rotation.x = -0.58 + Math.sin(elapsed * 1.35) * 0.06;
+          a.rightArm.rotation.z = -0.12;
+          a.rightElbow.rotation.x = -0.56 + Math.cos(elapsed * 1.35) * 0.07;
+          a.leftArm.rotation.x = -0.58 + Math.cos(elapsed * 1.35) * 0.06;
+          a.leftArm.rotation.z = 0.12;
+          a.leftElbow.rotation.x = -0.56 + Math.sin(elapsed * 1.35) * 0.07;
         } else if (a.type === 'highPriest') {
           // Eleva suavemente el incensario frente al velo
           a.rightArm.rotation.x = -1.05 + Math.sin(elapsed * 1.1) * 0.1;
