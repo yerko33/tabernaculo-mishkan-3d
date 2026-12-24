@@ -7,6 +7,8 @@ import { buildCourtyard } from './scene/courtyard.js';
 import { buildTent } from './scene/tent.js';
 import { buildFurniture } from './scene/furniture.js';
 import { buildEnvironment } from './scene/environment.js';
+import { buildPriestsAndHighPriest } from './scene/people.js';
+import { buildCampAndTribes } from './scene/camp.js';
 import { createLighting } from './scene/lighting.js';
 import { FirstPersonController } from './controls/firstPerson.js';
 
@@ -61,8 +63,17 @@ const environment = buildEnvironment(materials);
 const courtyard = buildCourtyard(materials, collisions);
 const tent = buildTent(materials, collisions);
 const furniture = buildFurniture(materials, collisions);
+const priests = buildPriestsAndHighPriest(materials);
+const camp = buildCampAndTribes();
 
-scene.add(environment.group, courtyard.group, tent.group, furniture.group);
+scene.add(
+  environment.group,
+  courtyard.group,
+  tent.group,
+  furniture.group,
+  priests.group,
+  camp.group
+);
 
 const lighting = createLighting(scene, renderer, environment.skyUniforms);
 
@@ -89,7 +100,7 @@ const controller = new FirstPersonController({
   domElement: renderer.domElement,
   collisions,
   curtains: [courtyard.gateCurtain, tent.holyScreen, tent.veilCurtain],
-  inspectRoots: [furniture.group, tent.group, courtyard.group],
+  inspectRoots: [furniture.group, tent.group, courtyard.group, priests.group, camp.group],
   onZoneChange: (zone) => {
     zoneLabel.textContent = zone;
   },
@@ -289,6 +300,8 @@ function animate() {
   controller.update(dt, elapsed);
   environment.update(dt, elapsed);
   furniture.update(dt, elapsed);
+  priests.update(elapsed);
+  camp.update(elapsed);
   lighting.update(dt, elapsed, camera.position.x, camera.position.z, controller.isAerial);
 
   // Animación sutil de las 7 llamas de la Menorá

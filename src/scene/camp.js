@@ -1,0 +1,254 @@
+import * as THREE from 'three';
+import { createBiblicalFigure } from './people.js';
+import { tagInspectable } from './courtyard.js';
+
+// Posiciones de las 12 tribus según Números 2:
+// +X = Este (frente a la entrada), -X = Oeste, -Z = Norte, +Z = Sur
+const TRIBES = [
+  // ESTE (+X) — Estandarte principal: Judá
+  { name: 'Judá', side: 'Este (Centro)', x: 38.5, z: 0, color: '#2b4f8c', accent: '#e0bc66', main: true, ref: 'Números 2:3' },
+  { name: 'Isacar', side: 'Este (Norte)', x: 38.5, z: -13.5, color: '#3f5a78', accent: '#d9c38e', main: false, ref: 'Números 2:5' },
+  { name: 'Zabulón', side: 'Este (Sur)', x: 38.5, z: 13.5, color: '#476e85', accent: '#d6dce2', main: false, ref: 'Números 2:7' },
+
+  // SUR (+Z) — Estandarte principal: Rubén
+  { name: 'Rubén', side: 'Sur (Centro)', x: 0, z: 26.5, color: '#8f2929', accent: '#e8c474', main: true, ref: 'Números 2:10' },
+  { name: 'Simeón', side: 'Sur (Este)', x: 15.5, z: 26.5, color: '#3d6e4c', accent: '#d8c28c', main: false, ref: 'Números 2:12' },
+  { name: 'Gad', side: 'Sur (Oeste)', x: -15.5, z: 26.5, color: '#7a5233', accent: '#e6d3ad', main: false, ref: 'Números 2:14' },
+
+  // OESTE (-X) — Estandarte principal: Efraín
+  { name: 'Efraín', side: 'Oeste (Centro)', x: -37.5, z: 0, color: '#5c3b28', accent: '#e5be6c', main: true, ref: 'Números 2:18' },
+  { name: 'Manasés', side: 'Oeste (Norte)', x: -37.5, z: -13.5, color: '#3b4f45', accent: '#d8be82', main: false, ref: 'Números 2:20' },
+  { name: 'Benjamín', side: 'Oeste (Sur)', x: -37.5, z: 13.5, color: '#523463', accent: '#e0c57e', main: false, ref: 'Números 2:22' },
+
+  // NORTE (-Z) — Estandarte principal: Dan
+  { name: 'Dan', side: 'Norte (Centro)', x: 0, z: -26.5, color: '#245269', accent: '#e5c678', main: true, ref: 'Números 2:25' },
+  { name: 'Aser', side: 'Norte (Oeste)', x: -15.5, z: -26.5, color: '#6b6f38', accent: '#ede0b9', main: false, ref: 'Números 2:27' },
+  { name: 'Neftalí', side: 'Norte (Este)', x: 15.5, z: -26.5, color: '#2c5f58', accent: '#e2cc92', main: false, ref: 'Números 2:29' },
+];
+
+function createBannerTexture(name, side, bgHex, accentHex, isMain) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+
+  // Fondo de tela del estandarte
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Marco ornamental dorado/claro
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = isMain ? 12 : 8;
+  ctx.strokeRect(14, 14, 484, 228);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(28, 28, 456, 200);
+
+  // Pequeña estrella / emblema superior
+  if (isMain) {
+    ctx.fillStyle = accentHex;
+    ctx.beginPath();
+    ctx.arc(256, 58, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Nombre de la tribu en gran tamaño legible
+  ctx.fillStyle = '#fff8ea';
+  ctx.font = 'bold 74px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(name.toUpperCase(), 256, isMain ? 132 : 118);
+
+  // Subtítulo con posición bíblica
+  ctx.fillStyle = accentHex;
+  ctx.font = '600 26px sans-serif';
+  ctx.fillText(side, 256, isMain ? 196 : 186);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createCampTent(x, z, rotY, colorHex) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: colorHex,
+    roughness: 0.96,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+
+  // Tienda estilo nómada del desierto (prisma suave)
+  const tentGeo = new THREE.ConeGeometry(2.3, 2.25, 4);
+  tentGeo.rotateY(Math.PI / 4);
+  const body = new THREE.Mesh(tentGeo, mat);
+  body.scale.set(1.25, 1.0, 0.9);
+  body.position.y = 1.08;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+
+  return g;
+}
+
+export function buildCampAndTribes() {
+  const group = new THREE.Group();
+  group.name = 'TribesCamp';
+
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.88 });
+  const finialMat = new THREE.MeshStandardMaterial({ color: 0xd4af5a, metalness: 0.85, roughness: 0.3 });
+  const tentColors = [0x3b3128, 0x4f4033, 0x624d3b, 0x2e2620];
+
+  const banners = [];
+  const villagers = [];
+
+  TRIBES.forEach((tribe, idx) => {
+    const tribeGroup = new THREE.Group();
+    tribeGroup.position.set(tribe.x, 0, tribe.z);
+
+    // Orientar el estandarte hacia el Tabernáculo (el centro)
+    const lookAngle = Math.atan2(-tribe.x, -tribe.z);
+
+    // Mástil alto del estandarte
+    const poleH = tribe.main ? 6.2 : 5.1;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, poleH, 8), poleMat);
+    pole.position.y = poleH * 0.5;
+    pole.castShadow = true;
+    tribeGroup.add(pole);
+
+    // Remate dorado
+    const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), finialMat);
+    finial.position.y = poleH + 0.14;
+    tribeGroup.add(finial);
+
+    // Travesaño horizontal
+    const bannerW = tribe.main ? 3.2 : 2.55;
+    const bannerH = tribe.main ? 1.6 : 1.28;
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, bannerW + 0.25, 8), poleMat);
+    bar.rotation.z = Math.PI / 2;
+    bar.rotation.y = lookAngle;
+    bar.position.y = poleH - 0.16;
+    tribeGroup.add(bar);
+
+    // Estandarte doble cara con el nombre de la tribu
+    const bTex = createBannerTexture(tribe.name, tribe.side, tribe.color, tribe.accent, tribe.main);
+    const bMat = new THREE.MeshStandardMaterial({
+      map: bTex,
+      roughness: 0.85,
+      side: THREE.DoubleSide,
+    });
+    const bannerGeo = new THREE.PlaneGeometry(bannerW, bannerH, 8, 2);
+    const bannerMesh = new THREE.Mesh(bannerGeo, bMat);
+    bannerMesh.position.y = poleH - 0.16 - bannerH * 0.5;
+    bannerMesh.rotation.y = lookAngle;
+    bannerMesh.castShadow = true;
+
+    tagInspectable(bannerMesh, {
+      title: `Tribu de ${tribe.name}`,
+      ref: tribe.ref,
+      measure: `Campamento · ${tribe.side}`,
+      desc: tribe.main
+        ? `Estandarte principal del campamento de ${tribe.name}, dispuesto por mandato de Dios alrededor del Tabernáculo.`
+        : `Tribu acampada junto al estandarte principal en el sector ${tribe.side.toLowerCase()} del Tabernáculo.`,
+    });
+    tribeGroup.add(bannerMesh);
+    banners.push({ mesh: bannerMesh, baseRotY: lookAngle, phase: idx * 0.7 });
+
+    // Grupo de tiendas alrededor de la tribu (hacia el exterior)
+    const outX = tribe.x === 0 ? 0 : Math.sign(tribe.x);
+    const outZ = tribe.z === 0 ? 0 : Math.sign(tribe.z);
+    for (let t = 0; t < 2; t++) {
+      const sideOff = t === 0 ? -3.2 : 3.2;
+      const tx = outX * 4.8 + (outZ !== 0 ? sideOff : 0);
+      const tz = outZ * 4.8 + (outX !== 0 ? sideOff : 0);
+      tribeGroup.add(
+        createCampTent(tx, tz, lookAngle + (t - 0.5) * 0.4, tentColors[(idx + t) % tentColors.length])
+      );
+    }
+
+    // 1 persona de la tribu cerca del estandarte
+    const citizen = createBiblicalFigure({
+      tunicColor: tPalette(idx),
+      mantleColor: mPalette(idx),
+      headColor: hPalette(idx),
+      isWoman: idx % 3 === 1,
+      heightScale: idx % 3 === 1 ? 0.93 : 1.0,
+    });
+    citizen.group.position.set(outX * 1.4 + (tOff(idx)), 0, outZ * 1.4 + (tOff(idx + 2)));
+    citizen.group.rotation.y = lookAngle;
+    tribeGroup.add(citizen.group);
+    villagers.push({ ...citizen, phase: idx * 1.1 });
+
+    group.add(tribeGroup);
+  });
+
+  // --- Personas del pueblo fuera de la entrada oriental del Tabernáculo ---
+  const crowdSpots = [
+    { x: 26.8, z: -3.8, rotY: -Math.PI / 2 - 0.25, isWoman: false },
+    { x: 27.6, z: -5.2, rotY: -Math.PI / 2 - 0.1, isWoman: true },
+    { x: 26.2, z: 3.9, rotY: -Math.PI / 2 + 0.3, isWoman: false },
+    { x: 28.4, z: 4.8, rotY: -Math.PI / 2 + 0.15, isWoman: true },
+    { x: 30.2, z: -6.4, rotY: -Math.PI / 2 - 0.35, isWoman: false },
+    { x: 31.0, z: 6.2, rotY: -Math.PI / 2 + 0.4, isWoman: false },
+    { x: 25.0, z: -14.0, rotY: -Math.PI * 0.7, isWoman: true },
+    { x: 25.2, z: 14.2, rotY: -Math.PI * 0.3, isWoman: false },
+    { x: -26.5, z: 6.5, rotY: Math.PI * 0.42, isWoman: true },
+    { x: -26.5, z: -6.5, rotY: Math.PI * 0.58, isWoman: false },
+  ];
+
+  crowdSpots.forEach((spot, i) => {
+    const person = createBiblicalFigure({
+      tunicColor: tPalette(i + 4),
+      mantleColor: mPalette(i + 2),
+      headColor: hPalette(i + 1),
+      isWoman: spot.isWoman,
+      heightScale: spot.isWoman ? 0.93 : 1.0 + (i % 3) * 0.025,
+    });
+    person.group.position.set(spot.x, 0, spot.z);
+    person.group.rotation.y = spot.rotY;
+    tagInspectable(person.group, {
+      title: spot.isWoman ? 'Mujer israelita' : 'Hombre israelita',
+      ref: 'Éxodo 35:21-29 · Números 2',
+      measure: 'Pueblo reunido fuera del atrio',
+      desc: 'El pueblo acampaba alrededor del Tabernáculo según sus tribus, con túnicas y mantos tejidos de lino y lana en tonos tierra.',
+    });
+    group.add(person.group);
+    villagers.push({ ...person, phase: i * 0.85 + 2.0 });
+  });
+
+  return {
+    group,
+    update(elapsed) {
+      // Suave ondeo de los 12 estandartes al viento del desierto
+      for (const b of banners) {
+        b.mesh.rotation.y = b.baseRotY + Math.sin(elapsed * 1.45 + b.phase) * 0.07;
+      }
+      // Movimiento sutil de respiración/espera en las personas
+      for (const v of villagers) {
+        v.leftArm.rotation.x = Math.sin(elapsed * 0.9 + v.phase) * 0.05;
+        v.rightArm.rotation.x = Math.cos(elapsed * 0.85 + v.phase) * 0.05;
+      }
+    },
+  };
+}
+
+function tOff(n) {
+  return (n % 2 === 0 ? -1 : 1) * 1.6;
+}
+function tPalette(i) {
+  const c = [0xdfd2ba, 0xcab08d, 0xd8c3a5, 0xb89674, 0xe3dac6, 0xa88f76];
+  return c[i % c.length];
+}
+function mPalette(i) {
+  const c = [0x6f4a32, 0x3b4e63, 0x7c3b32, 0x4f5a3e, 0x5c4632, 0x4a3d52];
+  return c[i % c.length];
+}
+function hPalette(i) {
+  const c = [0xe6dcc8, 0xcbb89d, 0x8f775d, 0xd9cdb8];
+  return c[i % c.length];
+}
