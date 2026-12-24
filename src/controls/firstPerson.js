@@ -297,7 +297,7 @@ export class FirstPersonController {
       const dz = Math.abs(pz - c.z);
       const dist = Math.hypot(dx, dz);
 
-      if (!this.isAerial && dx < 1.85 && dz < (c.id === 'gate' ? 4.8 : 2.3)) {
+      if (!this.isAerial && dx < 1.85 && dz < (c.id === 'gate' ? 1.9 : 1.15)) {
         this.nearbyCurtain = c;
         if (!c.manualLock) {
           c.targetOpen = 1;

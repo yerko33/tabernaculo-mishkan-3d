@@ -70,12 +70,12 @@ function makeSplitCurtain(width, height, material, { x, z, orientation = 'east',
     update(dt) {
       const speed = 3.2;
       this.open += (this.targetOpen - this.open) * Math.min(1, dt * speed);
-      const scaleX = THREE.MathUtils.lerp(1, 0.16, this.open);
+      // Dejar una abertura central clara al recogerse hacia los lados
+      const scaleX = THREE.MathUtils.lerp(1, 0.56, this.open);
       leftPivot.scale.x = scaleX;
       rightPivot.scale.x = scaleX;
-      // Pequeña separación en el centro para sentirse fluido
-      leftPivot.position.x = THREE.MathUtils.lerp(-halfW, -halfW - 0.12, this.open);
-      rightPivot.position.x = THREE.MathUtils.lerp(halfW, halfW + 0.12, this.open);
+      leftPivot.position.x = -halfW;
+      rightPivot.position.x = halfW;
     },
   };
 }
@@ -258,6 +258,10 @@ export function buildCourtyard(materials, collisions) {
     wallT,
     eastFlankLen + 0.1
   );
+
+  // En la puerta oriental (9 m), solo se puede pasar por la abertura central (-1.6 a +1.6 m)
+  collisions.addCenterSize('gate-flank-n', gateX, -3.05, wallT, 2.9);
+  collisions.addCenterSize('gate-flank-s', gateX, 3.05, wallT, 2.9);
 
   return { group, gateCurtain };
 }

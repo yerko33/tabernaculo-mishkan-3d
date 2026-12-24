@@ -266,7 +266,11 @@ export function buildTent(materials, collisions) {
   collisions.addCenterSize('tent-south', centerX, halfWidthZ, lengthX + t, t);
   collisions.addCenterSize('tent-west', westX, 0, t, widthZ + t);
 
-  // Los 2 umbrales (entrada Lugar Santo y Velo) permiten pasar fluidamente cuando se abren
+  // En ambos velos interiores (4.5 m), solo se permite entrar por la abertura central (-0.9 a +0.9 m)
+  collisions.addCenterSize('holy-screen-n', eastX + 0.02, -1.575, t, 1.35);
+  collisions.addCenterSize('holy-screen-s', eastX + 0.02, 1.575, t, 1.35);
+  collisions.addCenterSize('veil-n', veilX, -1.575, t, 1.35);
+  collisions.addCenterSize('veil-s', veilX, 1.575, t, 1.35);
 
   return { group, layers, holyScreen, veilCurtain };
 }

@@ -121,18 +121,39 @@ export function createBiblicalFigure({
   const sashMat = isPriest || isHighPriest ? ephodMat || makeClothMat(sashColor) : makeClothMat(sashColor);
   const sandalMat = new THREE.MeshStandardMaterial({ color: 0x4b311e, roughness: 0.92 });
 
-  // Sandalias de cuero visibles bajo el borde de la túnica
-  for (const sx of [-0.085, 0.085]) {
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.042, 0.21), sandalMat);
-    foot.position.set(sx, 0.021, 0.05);
-    group.add(foot);
+  // Piernas, tobillos y sandalias conectadas sin cortes bajo la túnica
+  for (const sx of [-0.088, 0.088]) {
+    // Tobillo y pantorrilla entrando dentro del borde de la túnica
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.036, 0.22, 10), skinMat);
+    leg.position.set(sx, 0.135, 0.01);
+    group.add(leg);
+
+    // Pie descalzo / empeine conectado al tobillo
+    const footSkin = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), skinMat);
+    footSkin.scale.set(0.86, 0.62, 1.85);
+    footSkin.position.set(sx, 0.042, 0.055);
+    group.add(footSkin);
+
+    // Suela de cuero firme apoyada en el suelo (y = 0)
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.024, 0.205), sandalMat);
+    sole.position.set(sx, 0.012, 0.055);
+    sole.castShadow = true;
+    group.add(sole);
+
+    // Correas de la sandalia sobre el empeine y tobillo
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.008, 6, 12, Math.PI), sandalMat);
+    strap.position.set(sx, 0.038, 0.068);
+    const ankleStrap = new THREE.Mesh(new THREE.TorusGeometry(0.039, 0.007, 6, 12), sandalMat);
+    ankleStrap.rotation.x = Math.PI / 2;
+    ankleStrap.position.set(sx, 0.075, 0.012);
+    group.add(strap, ankleStrap);
   }
 
   // Túnica principal (ketonet) con proporciones anatómicas naturales
   const robeProfile = [
-    new THREE.Vector2(0.001, 0.04),
-    new THREE.Vector2(0.225, 0.04),
-    new THREE.Vector2(0.212, 0.16),
+    new THREE.Vector2(0.001, 0.095),
+    new THREE.Vector2(0.222, 0.095),
+    new THREE.Vector2(0.212, 0.19),
     new THREE.Vector2(0.175, 0.52),
     new THREE.Vector2(0.145, 0.92),
     new THREE.Vector2(0.155, 1.08),
@@ -230,40 +251,78 @@ export function createBiblicalFigure({
     group.add(breastplate);
   }
 
-  // Brazos articulados con manga amplia y codo natural
+  // Brazos articulados en 2 pivotes (hombro -> codo -> muñeca -> mano) sin cortes
   const armPivots = [];
+  const elbowPivots = [];
+  const handAnchors = [];
   const sleeveMat = isHighPriest ? makeClothMat(0x1b4785) : tunicMat;
   for (const sx of [-1, 1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(sx * 0.215, 1.375, 0);
+    const shoulderPivot = new THREE.Group();
+    shoulderPivot.position.set(sx * 0.205, 1.375, 0);
 
+    // Articulación del hombro
+    const shoulderJoint = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 10), sleeveMat);
+    shoulderPivot.add(shoulderJoint);
+
+    // Manga / brazo superior
     const upperArm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.048, 0.058, 0.29, 12),
+      new THREE.CylinderGeometry(0.05, 0.058, 0.29, 12),
       sleeveMat
     );
-    upperArm.position.y = -0.14;
+    upperArm.position.y = -0.145;
     upperArm.castShadow = true;
-    pivot.add(upperArm);
+    shoulderPivot.add(upperArm);
 
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), sleeveMat);
-    elbow.position.y = -0.285;
-    pivot.add(elbow);
+    // Pivote del codo (antebrazo, muñeca y mano unidos solidariamente)
+    const elbowPivot = new THREE.Group();
+    elbowPivot.position.set(0, -0.285, 0);
+    elbowPivot.rotation.x = -0.32;
+
+    const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), sleeveMat);
+    elbowPivot.add(elbowJoint);
+
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.05, 10), sleeveMat);
+    cuff.position.y = -0.025;
+    elbowPivot.add(cuff);
 
     const forearm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.034, 0.042, 0.24, 10),
+      new THREE.CylinderGeometry(0.04, 0.032, 0.24, 10),
       skinMat
     );
-    forearm.position.set(0, -0.39, 0.045);
-    forearm.rotation.x = -0.34;
-    pivot.add(forearm);
+    forearm.position.y = -0.14;
+    forearm.castShadow = true;
+    elbowPivot.add(forearm);
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 10), skinMat);
-    hand.scale.set(0.85, 1.05, 0.65);
-    hand.position.set(0, -0.5, 0.088);
-    pivot.add(hand);
+    // Muñeca y palma conectadas sin hueco
+    const wrist = new THREE.Mesh(new THREE.SphereGeometry(0.031, 8, 8), skinMat);
+    wrist.position.y = -0.26;
+    elbowPivot.add(wrist);
 
-    group.add(pivot);
-    armPivots.push(pivot);
+    const handAnchor = new THREE.Group();
+    handAnchor.position.set(0, -0.285, 0);
+
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.068, 0.028), skinMat);
+    palm.position.y = -0.022;
+    handAnchor.add(palm);
+
+    // Dedos y pulgar sutiles
+    const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.048, 0.022), skinMat);
+    fingers.position.set(0, -0.065, 0.008);
+    fingers.rotation.x = -0.25;
+    handAnchor.add(fingers);
+
+    const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.044, 6), skinMat);
+    thumb.position.set(sx * -0.028, -0.022, 0.014);
+    thumb.rotation.z = sx * 0.45;
+    handAnchor.add(thumb);
+
+    elbowPivot.add(handAnchor);
+    shoulderPivot.add(elbowPivot);
+
+    group.add(shoulderPivot);
+    armPivots.push(shoulderPivot);
+    elbowPivots.push(elbowPivot);
+    handAnchors.push(handAnchor);
   }
 
   // Cuello y cabeza con proporción realista (~1:7.2)
@@ -353,7 +412,15 @@ export function createBiblicalFigure({
 
   group.scale.setScalar(heightScale);
 
-  return { group, leftArm: armPivots[0], rightArm: armPivots[1] };
+  return {
+    group,
+    leftArm: armPivots[0],
+    rightArm: armPivots[1],
+    leftElbow: elbowPivots[0],
+    rightElbow: elbowPivots[1],
+    leftHand: handAnchors[0],
+    rightHand: handAnchors[1],
+  };
 }
 
 export function buildPriestsAndHighPriest(materials) {
@@ -373,19 +440,19 @@ export function buildPriestsAndHighPriest(materials) {
 
   const actors = [];
 
-  // 1. Sacerdote en el Altar del Holocausto (atendiendo el sacrificio junto al lado oeste/sur de la rampa)
+  // 1. Sacerdote en el Altar del Holocausto (de pie sobre la arena junto a la rampa, cuerpo completo visible)
   const altarPriest = createBiblicalFigure({
     tunicColor: 0xf1eadb,
     isPriest: true,
     ephodMat,
     skinColor: 0xbe8962,
   });
-  altarPriest.group.position.set(FURNITURE.altar.x + 2.85, 0.05, 0.0);
-  altarPriest.group.rotation.y = -Math.PI / 2; // mirando hacia el altar
-  // Pequeña pala/incensario de bronce en mano derecha
-  const shovel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.42), materials.bronze);
-  shovel.position.set(0, -0.52, 0.18);
-  altarPriest.rightArm.add(shovel);
+  altarPriest.group.position.set(FURNITURE.altar.x + 2.35, 0, 1.52);
+  altarPriest.group.rotation.y = Math.PI - 0.55; // mirando hacia el altar y la rampa
+  // Pequeña pala de bronce sujeta directamente en la mano derecha
+  const shovel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.018, 0.36), materials.bronze);
+  shovel.position.set(0, -0.05, 0.16);
+  altarPriest.rightHand.add(shovel);
   tagInspectable(altarPriest.group, {
     title: 'Sacerdote en el Altar',
     ref: 'Éxodo 28:40-43 · Levítico 1:9',
@@ -395,7 +462,7 @@ export function buildPriestsAndHighPriest(materials) {
   group.add(altarPriest.group);
   actors.push({ type: 'altar', ...altarPriest });
 
-  // 2. Sacerdote lavándose en la Fuente de Bronce
+  // 2. Sacerdote lavándose en la Fuente de Bronce (pegado al borde con ambas manos dentro del agua)
   const laverPriest = createBiblicalFigure({
     tunicColor: 0xf1eadb,
     isPriest: true,
@@ -403,8 +470,8 @@ export function buildPriestsAndHighPriest(materials) {
     skinColor: 0xc8956e,
     heightScale: 0.98,
   });
-  laverPriest.group.position.set(FURNITURE.laver.x + 1.18, 0, 0.35);
-  laverPriest.group.rotation.y = -Math.PI / 2 - 0.25;
+  laverPriest.group.position.set(FURNITURE.laver.x + 0.98, 0, 0.0);
+  laverPriest.group.rotation.y = -Math.PI / 2; // mirando directamente al centro de la fuente (-X)
   tagInspectable(laverPriest.group, {
     title: 'Sacerdote en la Fuente de Bronce',
     ref: 'Éxodo 30:17-21',
@@ -423,9 +490,9 @@ export function buildPriestsAndHighPriest(materials) {
   });
   menorahPriest.group.position.set(FURNITURE.menorah.x + 0.05, 0, FURNITURE.menorah.z - 0.68);
   menorahPriest.group.rotation.y = 0; // mirando al Sur (+Z) hacia la Menorá
-  const oilFlask = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.055, 0.14, 10), materials.gold);
-  oilFlask.position.set(0, -0.5, 0.06);
-  menorahPriest.rightArm.add(oilFlask);
+  const oilFlask = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.048, 0.13, 10), materials.gold);
+  oilFlask.position.set(0, -0.04, 0.04);
+  menorahPriest.rightHand.add(oilFlask);
   tagInspectable(menorahPriest.group, {
     title: 'Sacerdote atendiendo la Menorá',
     ref: 'Éxodo 27:20-21 · Levítico 24:2-4',
@@ -466,10 +533,10 @@ export function buildPriestsAndHighPriest(materials) {
   });
   highPriest.group.position.set(FURNITURE.incenseAltar.x + 0.72, 0, 0);
   highPriest.group.rotation.y = -Math.PI / 2; // mirando al Oeste (-X) hacia el velo
-  // Incensario de oro en la mano derecha
-  const censer = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), materials.gold);
-  censer.position.set(0, -0.56, 0.08);
-  highPriest.rightArm.add(censer);
+  // Incensario de oro sujeto directamente en la mano derecha
+  const censer = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), materials.gold);
+  censer.position.set(0, -0.05, 0.04);
+  highPriest.rightHand.add(censer);
   tagInspectable(highPriest.group, {
     title: 'Sumo Sacerdote (Cohem Gadol)',
     ref: 'Éxodo 28:4-39 · 30:7-8',
@@ -484,22 +551,31 @@ export function buildPriestsAndHighPriest(materials) {
     update(elapsed) {
       for (const a of actors) {
         if (a.type === 'altar') {
-          a.rightArm.rotation.x = -0.95 + Math.sin(elapsed * 1.8) * 0.14;
-          a.leftArm.rotation.x = -0.55 + Math.sin(elapsed * 1.8 + 0.5) * 0.06;
+          a.rightArm.rotation.x = -0.82 + Math.sin(elapsed * 1.8) * 0.12;
+          a.rightElbow.rotation.x = -0.45;
+          a.leftArm.rotation.x = -0.4 + Math.sin(elapsed * 1.8 + 0.5) * 0.06;
         } else if (a.type === 'laver') {
-          a.rightArm.rotation.x = -1.05 + Math.sin(elapsed * 3.1) * 0.16;
-          a.leftArm.rotation.x = -1.05 + Math.cos(elapsed * 3.1) * 0.16;
-          a.group.position.y = Math.sin(elapsed * 1.6) * 0.01;
+          // Ambos brazos se extienden claramente dentro del agua de la fuente (y ≈ 1.00 m)
+          a.rightArm.rotation.x = -1.18 + Math.sin(elapsed * 3.0) * 0.09;
+          a.rightArm.rotation.z = -0.18;
+          a.rightElbow.rotation.x = -0.08 + Math.cos(elapsed * 3.0) * 0.1;
+          a.leftArm.rotation.x = -1.18 + Math.cos(elapsed * 3.0) * 0.09;
+          a.leftArm.rotation.z = 0.18;
+          a.leftElbow.rotation.x = -0.08 + Math.sin(elapsed * 3.0) * 0.1;
         } else if (a.type === 'menorah') {
-          a.rightArm.rotation.x = -1.35 + Math.sin(elapsed * 1.4) * 0.12;
-          a.leftArm.rotation.x = -0.5 + Math.sin(elapsed * 0.9) * 0.04;
+          a.rightArm.rotation.x = -1.25 + Math.sin(elapsed * 1.4) * 0.1;
+          a.rightElbow.rotation.x = -0.42;
+          a.leftArm.rotation.x = -0.42 + Math.sin(elapsed * 0.9) * 0.04;
         } else if (a.type === 'table') {
-          a.rightArm.rotation.x = -0.82 + Math.sin(elapsed * 1.3) * 0.1;
-          a.leftArm.rotation.x = -0.82 + Math.cos(elapsed * 1.3) * 0.1;
+          a.rightArm.rotation.x = -0.78 + Math.sin(elapsed * 1.3) * 0.09;
+          a.leftArm.rotation.x = -0.78 + Math.cos(elapsed * 1.3) * 0.09;
+          a.rightElbow.rotation.x = -0.42;
+          a.leftElbow.rotation.x = -0.42;
         } else if (a.type === 'highPriest') {
           // Eleva suavemente el incensario frente al velo
-          a.rightArm.rotation.x = -1.15 + Math.sin(elapsed * 1.1) * 0.12;
-          a.leftArm.rotation.x = -0.68 + Math.sin(elapsed * 0.8) * 0.05;
+          a.rightArm.rotation.x = -1.05 + Math.sin(elapsed * 1.1) * 0.1;
+          a.rightElbow.rotation.x = -0.45;
+          a.leftArm.rotation.x = -0.55 + Math.sin(elapsed * 0.8) * 0.05;
         }
       }
     },
